@@ -1,8 +1,5 @@
 // variant: general
 
-const ESCAPE_THRESHOLD_SQ: f32 = 100.0;
-const ESCAPE_THRESHOLD_LOGLOG2: f32 = log2(log2(ESCAPE_THRESHOLD_SQ)); // 1.732_020_9;
-
 fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let pixel_spacing = 1.0 / max(1.0, constants.viewport_zoom * max(1.0, size.y));
     let complex_offset = (coord - 0.5 * size) * pixel_spacing;
@@ -13,24 +10,12 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let max_iter = max(1u, constants.max_iter);
     var norm_sqr: f32;
 
-    // TODO: pow=2 & standard Mandelbrot only
-    {
-        // SHORT CUT: Points within the cardioid or period-2 bulb.
-        let cr14 = c.x - 0.25;
-        let im2 = c.y * c.y;
-        let q = cr14 * cr14 + im2;
-        let cr1 = c.x + 1.0;
-        if (q * (q+cr14) <= 0.25 * im2) | (cr1 * cr1 + im2 < 0.0625) {
-            return vec3<f32>(0.0, 0.0, 0.0);
-        }
-    }
+    let power_f: f32 = select(constants.exponent.real, f32(constants.exponent.int), constants.exponent.typ == NumericType_Integer);
 
     loop {
-        // TODO: pow2 vs others (some careful fragmenting, I think)
-        z = vec2<f32>(
-            z.x * z.x - z.y * z.y + c.x,
-            2.0 * z.x * z.y + c.y,
-        );
+        // TODO: Efficient int powers? Shader variant for real?
+        z = c_powf(z, power_f) + c;
+
         iter = iter + 1u;
         norm_sqr = dot(z, z);
         if (iter >= max_iter) | (norm_sqr > ESCAPE_THRESHOLD_SQ) {
@@ -56,8 +41,9 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     // take two logs, avoiding NaN.
     // by the logarithm of a power law,
     // z.norm().log() === z.norm_sqr().log() * 0.5
-    let log_term = log2(log2(norm_sqr) * 0.5);
-    // TODO: pow2: log_term /= log2(power); // at 2.0, this is a no-op
+    var log_term = log2(log2(norm_sqr) * 0.5);
+    // TODO: Shader variant for real?
+    log_term /= log2(power_f); // at power==2.0, this is a no-op
 
     let iter_fraction = 1.0 + ESCAPE_THRESHOLD_LOGLOG2 - log_term;
 

@@ -19,11 +19,12 @@ const COMMON: &str = include_str!("wgsl/common.wgsl");
 const MAIN_FS: &str = include_str!("wgsl/main_fs.wgsl");
 const MAIN_CS: &str = include_str!("wgsl/main_cs.wgsl");
 const COLOUR_SHARED: &str = include_str!("wgsl/colour.wgsl");
+const COMPLEX_SHARED: &str = include_str!("wgsl/complex.wgsl");
 
 // Variants may become templated at some point with mods for different fractal types
 const VARIANT_GENERAL: &str = include_str!("wgsl/variant_general.wgsl");
-const VARIANT_MANDELBROT_POW2: &str = include_str!("wgsl/variant_general.wgsl"); // TODO: becomes mandelbrot_pow2.wgsl
-const VARIANT_MANDELBROT_POW2_DEEP: &str = include_str!("wgsl/variant_general.wgsl"); // TODO: becomes mandelbrot_pow2_deep.wgsl
+const VARIANT_MANDELBROT_POW2: &str = include_str!("wgsl/variant_mandelbrot_pow2.wgsl");
+const VARIANT_MANDELBROT_POW2_DEEP: &str = include_str!("wgsl/variant_mandelbrot_pow2.wgsl"); // TODO: becomes mandelbrot_pow2_deep.wgsl
 
 #[must_use]
 fn assemble_shader(typ: ShaderType, variant: ShaderVariant, colourer: Colourer) -> String {
@@ -58,6 +59,8 @@ fn colour_impl(data: PointResult, iters: f32) -> vec3<f32> {{
         COLOUR_SHARED,
         "\n",
         &colour_fragment,
+        "\n",
+        COMPLEX_SHARED,
         "\n",
         variant_fragment,
         "\n",

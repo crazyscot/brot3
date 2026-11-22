@@ -7,6 +7,9 @@ const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
 const FRAC_PI_2: f32 = 1.5707963;
 
+const ESCAPE_THRESHOLD_SQ: f32 = 100.0;
+const ESCAPE_THRESHOLD_LOGLOG2: f32 = log2(log2(ESCAPE_THRESHOLD_SQ)); // 1.732_020_9;
+
 struct VertexOutput {
     @builtin(position) position: vec4<f32>,
     @location(0) uv: vec2<f32>,
