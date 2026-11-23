@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use egui_winit::winit::{
     event::{ElementState, KeyEvent, Modifiers, MouseButton, TouchPhase},
     event_loop::ActiveEventLoop,
@@ -93,6 +95,11 @@ pub trait ControllerTrait: 'static {
     /// that key.
     fn shader_source(&mut self, _key: &str) -> Option<String> {
         None
+    }
+
+    /// Returns the shader constants as a slice of name-value pairs.
+    fn current_shader_constants(&self) -> Cow<'_, [(&'static str, f64)]> {
+        Cow::Borrowed(&[])
     }
 
     #[cfg(all(feature = "hot-reload-shader", not(target_arch = "wasm32")))]

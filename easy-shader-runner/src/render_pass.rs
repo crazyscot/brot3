@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use easy_cast::ConvApprox as _;
 use egui_winit::winit::window::Window;
 use num_traits::AsPrimitive as _;
@@ -74,6 +76,7 @@ pub(crate) struct RenderPass {
     pipeline_layouts: PipelineLayouts,
     shaders: Vec<ShaderDescriptor>,
     active_shader_key: std::borrow::Cow<'static, str>,
+    active_shader_constants: Vec<(&'static str, f64)>,
     default_shader_key: std::borrow::Cow<'static, str>,
     ui_renderer: egui_wgpu::Renderer,
     bind_groups: Vec<wgpu::BindGroup>,
@@ -205,7 +208,7 @@ impl RenderPass {
         mut shaders: Vec<ShaderDescriptor>,
         default_shader_key: std::borrow::Cow<'static, str>,
         controller: &mut C,
-    ) -> Result<Self, Error> {
+    ) -> Result<RenderPass, Error> {
         let (layouts, bind_groups) = controller.describe_bind_groups(ctx);
         let shader_constants = create_shader_constants_resources(&ctx.device);
         let bind_group_layouts = layouts.iter().chain([&shader_constants.layout]);
@@ -240,6 +243,7 @@ impl RenderPass {
             ctx.config.format,
             &vertex_buffer_layouts,
             &shader.source,
+            &vec![],
         );
 
         let ui_renderer = egui_wgpu::Renderer::new(
@@ -300,6 +304,7 @@ impl RenderPass {
             ui_renderer,
             bind_groups,
             shader_constants,
+            active_shader_constants: Vec::new(),
             shader_viewport: egui::Rect::ZERO,
             #[cfg(feature = "emulate_constants")]
             emulate_constants_buffer,
@@ -581,7 +586,10 @@ impl RenderPass {
             let shader_key = controller
                 .current_shader_key()
                 .unwrap_or(self.default_shader_key.clone());
-            if let Err(error) = self.select_shader(ctx, &shader_key, controller) {
+            let shader_consts = controller.current_shader_constants().into_owned();
+            if let Err(error) =
+                self.select_shader(ctx, &shader_key, controller, shader_consts.into())
+            {
                 log::error!("{error}");
                 textures_delta.clear();
                 return false;
@@ -742,14 +750,24 @@ impl RenderPass {
         ctx: &GraphicsContext,
         shader_key: &str,
         controller: &mut C,
+        constants: Cow<'_, [(&'static str, f64)]>,
     ) -> Result<(), Error> {
-        if shader_key == self.active_shader_key {
+        if shader_key == self.active_shader_key && constants == self.active_shader_constants {
             return Ok(());
         }
-        log::debug!(
-            "Changing shader: {} -> {shader_key}",
-            self.active_shader_key
-        );
+        if shader_key != self.active_shader_key {
+            log::debug!(
+                "Changing shader: {} -> {shader_key}",
+                self.active_shader_key
+            );
+        }
+        if constants != self.active_shader_constants {
+            log::debug!(
+                "Changing shader constants: {:?} -> {:?}",
+                self.active_shader_constants,
+                constants
+            );
+        }
         if find_shader(&self.shaders, shader_key).is_err() {
             // Unknown key: ask the controller to supply the source at runtime.
             log::debug!("Requesting {shader_key} from controller");
@@ -758,7 +776,7 @@ impl RenderPass {
             };
             upsert_wgsl_shader(&mut self.shaders, shader_key, source);
         }
-        match self.rebuild_pipelines(ctx, shader_key) {
+        match self.rebuild_pipelines(ctx, shader_key, constants) {
             Err(Error::IoError(error)) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             result => result,
         }
@@ -794,7 +812,12 @@ impl RenderPass {
         self.current_ping %= 2;
     }
 
-    fn rebuild_pipelines(&mut self, ctx: &GraphicsContext, shader_key: &str) -> Result<(), Error> {
+    fn rebuild_pipelines(
+        &mut self,
+        ctx: &GraphicsContext,
+        shader_key: &str,
+        constants: Cow<'_, [(&'static str, f64)]>,
+    ) -> Result<(), Error> {
         let shader = find_shader(&self.shaders, shader_key)?.clone();
         self.pipelines = create_pipelines(
             &ctx.device,
@@ -802,8 +825,10 @@ impl RenderPass {
             ctx.config.format,
             &self.vertex_buffer_layouts,
             &shader.source,
+            &constants,
         );
         self.active_shader_key = shader_key.to_string().into();
+        self.active_shader_constants = constants.into_owned();
         Ok(())
     }
 
@@ -912,6 +937,7 @@ fn create_pipelines(
     surface_format: wgpu::TextureFormat,
     vertex_buffer_layouts: &[Option<wgpu::VertexBufferLayout<'_>>],
     shader_source: &ShaderSource,
+    constants: &[(&str, f64)],
 ) -> Pipelines {
     let module = create_shader_module(device, shader_source, None);
     let render_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
@@ -946,7 +972,10 @@ fn create_pipelines(
                 blend: None,
                 write_mask: wgpu::ColorWrites::ALL,
             })],
-            compilation_options: PipelineCompilationOptions::default(),
+            compilation_options: PipelineCompilationOptions {
+                constants,
+                ..Default::default()
+            },
         }),
         multiview_mask: None,
         cache: None,
