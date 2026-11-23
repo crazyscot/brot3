@@ -3,6 +3,7 @@ use brot3_lib::{
     COMPUTE_SHADER_THREADS,
     data::{FragmentConstants, PointResult},
     ui::{ShaderKey, ShaderVariant},
+    wgsl::ShaderConstants,
 };
 use easy_cast::{Cast as _, Conv as _};
 use glam::{UVec2, UVec3, Vec2};
@@ -52,7 +53,12 @@ struct InitDeviceResult {
 
 impl ComputeController {
     /// Creates a new `ComputeController` with the specified render size and number of passes.
-    pub fn new(render_size: UVec2, n_passes: u32, key: ShaderKey) -> Result<Self, Error> {
+    pub fn new(
+        render_size: UVec2,
+        n_passes: u32,
+        key: ShaderKey,
+        shader_constants: &ShaderConstants,
+    ) -> Result<Self, Error> {
         let InitDeviceResult {
             device,
             queue,
@@ -71,7 +77,12 @@ impl ComputeController {
         );
 
         let shader = Self::load_shader(&device, key.variant, key.colourer);
-        let pipeline = Self::create_pipeline(&device, &pipeline_layout, &shader);
+        let pipeline = Self::create_pipeline(
+            &device,
+            &pipeline_layout,
+            &shader,
+            &shader_constants.borrowed(),
+        );
         let queries = if timestamps_supported {
             Some(Queries::new(&device, 2 * n_passes + 2))
         } else {
@@ -355,13 +366,17 @@ impl ComputeController {
         device: &wgpu::Device,
         pipeline_layout: &wgpu::PipelineLayout,
         module: &wgpu::ShaderModule,
+        constants: &[(&'static str, f64)],
     ) -> wgpu::ComputePipeline {
         device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
             label: Some("b3compute"),
             layout: Some(pipeline_layout),
             module,
             entry_point: Some("main_cs"),
-            compilation_options: wgpu::PipelineCompilationOptions::default(),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants,
+                ..Default::default()
+            },
             cache: None,
         })
     }
@@ -385,8 +400,13 @@ mod tests {
     #[test]
     fn compute_controller_emits_non_black_gpu_output() {
         let render_size = UVec2::new(16, 16);
-        let mut controller = ComputeController::new(render_size, 1, ShaderKey::default())
-            .expect("compute controller should initialize");
+        let mut controller = ComputeController::new(
+            render_size,
+            1,
+            ShaderKey::default(),
+            &ShaderConstants::default(),
+        )
+        .expect("compute controller should initialize");
 
         let mut constants = FragmentConstants::default();
         constants.flags = WgslFlags::empty();

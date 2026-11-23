@@ -12,6 +12,7 @@ use brot3_lib::{
     data::{Flags, FragmentConstants, RenderMode},
     ui::{Error as LibError, UiState},
     util::render_frame,
+    wgsl::ShaderConstants,
 };
 use easy_cast::CastApprox;
 use glam::{Vec2, uvec2};
@@ -89,7 +90,8 @@ fn render_gpu(
 ) -> Result<(), LoadSaveError> {
     use easy_cast::Conv as _;
     let render_size = constants.viewport_size.into();
-    let mut controller = ComputeController::new(render_size, 1, state.into())?;
+    let shader_constants = ShaderConstants::from(state);
+    let mut controller = ComputeController::new(render_size, 1, state.into(), &shader_constants)?;
     let start = Instant::now();
     let times = controller.run(
         *constants,

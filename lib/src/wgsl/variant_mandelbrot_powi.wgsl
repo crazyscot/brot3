@@ -1,11 +1,17 @@
-// variant: mandelbrot_pow2
-// mandelbrot power-2 shader path
-// shader_variant: mandelbrot_pow2
+// shader variant: mandelbrot_powi
+// this is the integer power shader path
+
+const LOG2_LUT = array<f32, 21>(
+    0.0, 0.0, 1.0, 1.5849625, 2.0, 2.321928, 2.5849625, 2.807355,
+    3.0, 3.169925, 3.321928, 3.4594316, 3.5849625, 3.7004397, 3.807355,
+    3.9068906, 4.0, 4.0874628, 4.169925, 4.2479275, 4.321928
+);
 
 fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let pixel_spacing = 1.0 / max(1.0, constants.viewport_zoom * max(1.0, size.y));
     let complex_offset = (coord - 0.5 * size) * pixel_spacing;
     let c = complex_offset + constants.viewport_translate;
+    let POWER_ = u32(POWER);
 
     var z = vec2<f32>(0.0, 0.0);
     var iter: u32 = 0u;
@@ -13,7 +19,7 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     var norm_sqr: f32;
 
     // This block applies to pow=2 & standard Mandelbrot only
-    {
+    if (POWER_ == 2) {
         // SHORT CUT: Points within the cardioid or period-2 bulb.
         let cr14 = c.x - 0.25;
         let im2 = c.y * c.y;
@@ -25,11 +31,7 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     }
 
     loop {
-        // TODO: pow2 vs others (some careful fragmenting, I think)
-        z = vec2<f32>(
-            z.x * z.x - z.y * z.y + c.x,
-            2.0 * z.x * z.y + c.y,
-        );
+        z = c_powi(z, POWER_) + c;
         iter = iter + 1u;
         norm_sqr = dot(z, z);
         if (iter >= max_iter) | (norm_sqr > ESCAPE_THRESHOLD_SQ) {
@@ -55,8 +57,12 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     // take two logs, avoiding NaN.
     // by the logarithm of a power law,
     // z.norm().log() === z.norm_sqr().log() * 0.5
-    let log_term = log2(log2(norm_sqr) * 0.5);
-    // log_term /= log2(power); // at 2.0, this is a no-op
+    var log_term = log2(log2(norm_sqr) * 0.5);
+    if (POWER_ <= 20) {
+        log_term /= LOG2_LUT[POWER_];
+    } else {
+        log_term /= log2(f32(POWER_));
+    }
 
     let iter_fraction = 1.0 + ESCAPE_THRESHOLD_LOGLOG2 - log_term;
 

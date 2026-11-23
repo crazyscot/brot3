@@ -79,6 +79,16 @@ impl TryFrom<f32> for PushExponent {
     }
 }
 
+impl From<PushExponent> for f32 {
+    fn from(pe: PushExponent) -> Self {
+        match pe.typ {
+            #[allow(clippy::cast_precision_loss)]
+            WgslEnum(NumericType::Integer) => pe.int as f32,
+            WgslEnum(NumericType::Float) => pe.real,
+        }
+    }
+}
+
 #[cfg(not(spirv))]
 impl FromStr for PushExponent {
     type Err = String;

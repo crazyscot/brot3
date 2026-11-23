@@ -97,15 +97,15 @@ mod tests {
     #[test]
     fn round_trip() {
         let k1 = ShaderKey {
-            variant: ShaderVariant::MandelbrotPow2,
+            variant: ShaderVariant::MandelbrotPowInt,
             colourer: Colourer::WhiteFade,
         };
         let k2 = ShaderKey {
-            variant: ShaderVariant::MandelbrotPow2,
+            variant: ShaderVariant::MandelbrotPowInt,
             colourer: Colourer::BlackFade,
         };
         let k3 = ShaderKey {
-            variant: ShaderVariant::MandelbrotPow2,
+            variant: ShaderVariant::MandelbrotPowInt,
             colourer: Colourer::OneLoneCoder,
         };
         assert_ne!(k1, k2);

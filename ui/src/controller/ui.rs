@@ -145,6 +145,7 @@ impl super::Controller {
         if self.inspector.active && self.inspector.stale {
             self.update_inspector();
         }
+        self.shader_constants.update(&self.state); // ESR checks whether the constants have changed every frame
     }
 
     #[allow(clippy::float_cmp)]

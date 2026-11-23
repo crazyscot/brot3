@@ -3,10 +3,12 @@
 //! The shader is intentionally assembled from small, reusable fragments so the runtime path can
 //! switch between a small set of variant kernels without maintaining a monolithic source string.
 
+use std::borrow::Cow;
+
 use brot3_idl::Colourer;
 use log::debug;
 
-use crate::ui::{ShaderKey, ShaderVariant};
+use crate::ui::{ShaderKey, ShaderVariant, UiState};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumString, strum::Display)]
 #[allow(missing_docs)]
@@ -23,8 +25,8 @@ const COMPLEX_SHARED: &str = include_str!("wgsl/complex.wgsl");
 
 // Variants may become templated at some point with mods for different fractal types
 const VARIANT_GENERAL: &str = include_str!("wgsl/variant_general.wgsl");
-const VARIANT_MANDELBROT_POW2: &str = include_str!("wgsl/variant_mandelbrot_pow2.wgsl");
-const VARIANT_MANDELBROT_POW2_DEEP: &str = include_str!("wgsl/variant_mandelbrot_pow2.wgsl"); // TODO: becomes mandelbrot_pow2_deep.wgsl
+const VARIANT_MANDELBROT_POWI: &str = include_str!("wgsl/variant_mandelbrot_powi.wgsl");
+const VARIANT_MANDELBROT_POW2_DEEP: &str = include_str!("wgsl/variant_mandelbrot_powi.wgsl"); // TODO: becomes mandelbrot_pow2_deep.wgsl
 
 #[must_use]
 /// Assembles and returns the WGSL shader code for the given shader type and key.
@@ -37,7 +39,7 @@ pub fn shader_source_for(typ: ShaderType, key: ShaderKey) -> String {
     };
     let variant_fragment = match variant {
         ShaderVariant::General => VARIANT_GENERAL,
-        ShaderVariant::MandelbrotPow2 => VARIANT_MANDELBROT_POW2,
+        ShaderVariant::MandelbrotPowInt => VARIANT_MANDELBROT_POWI,
         ShaderVariant::MandelbrotPow2Deep => VARIANT_MANDELBROT_POW2_DEEP,
     };
     let colour_fragment = format!(
@@ -112,6 +114,45 @@ fn colour_impl(colourer: Colourer) -> &'static str {
             "simple_cos(log( max(iters-3.0, 1.0) ), vec3<f32>(2.0, 1.5, 1.0), vec3<f32>(0.0), 0.5)"
         }
         Colourer::None => "vec3(0.0, 0.0, 1.0)",
+    }
+}
+
+/// A single shader constant, represented as a key-value pair
+pub type ShaderConst = (&'static str, f64);
+
+/// A collection of shader constants
+#[derive(Debug, Clone, PartialEq)]
+pub struct ShaderConstants {
+    constants: Vec<ShaderConst>,
+}
+
+#[allow(missing_docs)]
+impl ShaderConstants {
+    pub const POWER: &'static str = "POWER";
+
+    #[must_use]
+    pub fn borrowed(&self) -> Cow<'_, [ShaderConst]> {
+        Cow::Borrowed(&self.constants)
+    }
+
+    pub fn update(&mut self, from: &UiState) {
+        self.constants[0].1 = f32::from(from.exponent).into();
+    }
+}
+
+impl Default for ShaderConstants {
+    fn default() -> Self {
+        Self {
+            constants: vec![(Self::POWER, 2.0)],
+        }
+    }
+}
+
+impl From<&UiState> for ShaderConstants {
+    fn from(state: &UiState) -> Self {
+        let mut constants = ShaderConstants::default();
+        constants.update(state);
+        constants
     }
 }
 

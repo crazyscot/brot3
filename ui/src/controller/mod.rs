@@ -17,7 +17,7 @@ use brot3_lib::{
     BigComplexExt, CBig,
     data::{Flags, FragmentConstants, Modifier, PointResult},
     ui::{Channel, ShaderKey, UiState as BrotUiState, ViewportZoom},
-    wgsl::shader_source_for,
+    wgsl::{ShaderConstants, shader_source_for},
 };
 use easy_cast::Conv as _;
 use easy_shader_runner::{
@@ -45,6 +45,7 @@ mod ui;
 pub(crate) struct Controller {
     /// primary loadable/saveable state
     state: BrotUiState,
+    shader_constants: ShaderConstants,
     cache_size: UVec2,
     // Viewport movement
     movement: Movement,
@@ -150,6 +151,7 @@ impl Controller {
             show_save_position: false,
             show_open: false,
             show_timings: false,
+            shader_constants: ShaderConstants::default(),
 
             last_instant: Instant::now(),
             mouse_position: DVec2::default(),
@@ -249,6 +251,10 @@ impl ControllerTrait for Controller {
     fn current_shader_key(&self) -> Option<Cow<'static, str>> {
         let k = ShaderKey::from(&self.state);
         Some(k.interned())
+    }
+    fn current_shader_constants(&self) -> Cow<'_, [(&'static str, f64)]> {
+        // N.B. shader_constants must be up-to-date!
+        self.shader_constants.borrowed()
     }
 
     fn shader_source(&mut self, key: &str) -> Option<String> {

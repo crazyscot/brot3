@@ -18,7 +18,9 @@ fn compute_shader_test() -> Result<(), Box<dyn std::error::Error>> {
         ..Default::default()
     };
     let state = UiState::try_from(&consts).unwrap();
-    let mut controller = ComputeController::new(render_size, n_passes, (&state).into())?;
+    let shader_constants = brot3_lib::wgsl::ShaderConstants::from(&state);
+    let mut controller =
+        ComputeController::new(render_size, n_passes, (&state).into(), &shader_constants)?;
     times.push(("initialization", start.elapsed()));
     let mut frame_data = Vec::with_capacity(render_size.element_product() as usize);
 

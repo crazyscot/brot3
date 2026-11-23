@@ -1,5 +1,7 @@
 //! Shader variant selection for runtime and build orchestration.
 
+use brot3_idl::NumericType;
+
 use super::UiState;
 use crate::data::Algorithm;
 
@@ -22,7 +24,7 @@ use crate::data::Algorithm;
 pub enum ShaderVariant {
     General,
     #[default]
-    MandelbrotPow2,
+    MandelbrotPowInt,
     MandelbrotPow2Deep,
 }
 
@@ -41,7 +43,7 @@ impl ShaderVariant {
     #[must_use]
     pub fn from_ui_state_with_perturbation_mode(state: &UiState, perturbation_mode: bool) -> Self {
         if state.algorithm != Algorithm::Mandelbrot
-            || !state.exponent.is_two()
+            || state.exponent.typ.0 != NumericType::Integer
             || *state.palette.brightness_style == crate::data::Modifier::Filaments
         {
             return Self::General;
@@ -49,7 +51,7 @@ impl ShaderVariant {
         if perturbation_mode {
             Self::MandelbrotPow2Deep
         } else {
-            Self::MandelbrotPow2
+            Self::MandelbrotPowInt
         }
     }
 }
@@ -88,10 +90,20 @@ mod tests {
     }
 
     #[test]
-    fn picks_general_for_non_power_two_states() {
+    fn picks_general_for_non_integer_powers() {
+        let mut state = base_state();
+        state.exponent = PushExponent::try_from(3.1).unwrap();
+        assert_eq!(ShaderVariant::from_ui_state(&state), ShaderVariant::General);
+    }
+
+    #[test]
+    fn picks_powi_for_general_for_integer_powers() {
         let mut state = base_state();
         state.exponent = PushExponent::try_from(3).unwrap();
-        assert_eq!(ShaderVariant::from_ui_state(&state), ShaderVariant::General);
+        assert_eq!(
+            ShaderVariant::from_ui_state(&state),
+            ShaderVariant::MandelbrotPowInt
+        );
     }
 
     #[test]
@@ -100,7 +112,7 @@ mod tests {
         state.exponent = PushExponent::try_from(2.0_f32).unwrap();
         assert_eq!(
             ShaderVariant::from_ui_state(&state),
-            ShaderVariant::MandelbrotPow2
+            ShaderVariant::MandelbrotPowInt
         );
     }
 
@@ -109,7 +121,7 @@ mod tests {
         let state = base_state();
         assert_eq!(
             ShaderVariant::from_ui_state(&state),
-            ShaderVariant::MandelbrotPow2
+            ShaderVariant::MandelbrotPowInt
         );
     }
 
