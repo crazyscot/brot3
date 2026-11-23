@@ -67,7 +67,12 @@ pub async fn main() -> Result<(), MainError> {
 
     if args.debug_wgsl {
         let state = UiState::from(&args);
-        let shader = wgsl::debug_output(ShaderKey::from(&state), args.debug_compute);
+        let typ = if args.debug_compute {
+            brot3_lib::wgsl::ShaderType::Compute
+        } else {
+            brot3_lib::wgsl::ShaderType::Fragment
+        };
+        let shader = wgsl::shader_source_for(typ, ShaderKey::from(&state));
         if let Some(output) = &args.output {
             std::fs::write(output, &shader)
                 .map_err(|_| MainError::WgslDebugOutputFailed("Failed to write output".into()))?;

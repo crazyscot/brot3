@@ -27,8 +27,10 @@ const VARIANT_MANDELBROT_POW2: &str = include_str!("wgsl/variant_mandelbrot_pow2
 const VARIANT_MANDELBROT_POW2_DEEP: &str = include_str!("wgsl/variant_mandelbrot_pow2.wgsl"); // TODO: becomes mandelbrot_pow2_deep.wgsl
 
 #[must_use]
-fn assemble_shader(typ: ShaderType, variant: ShaderVariant, colourer: Colourer) -> String {
-    debug!("Assembling shader: type={typ:?}, variant={variant:?}, colourer={colourer:?}");
+/// Assembles and returns the WGSL shader code for the given shader type and key.
+pub fn shader_source_for(typ: ShaderType, key: ShaderKey) -> String {
+    let ShaderKey { variant, colourer } = key;
+    debug!("Assembling shader: type={typ:?}, key={key:?}");
     let type_fragment = match typ {
         ShaderType::Compute => MAIN_CS,
         ShaderType::Fragment => MAIN_FS,
@@ -113,39 +115,19 @@ fn colour_impl(colourer: Colourer) -> &'static str {
     }
 }
 
-#[must_use]
-/// Assembles and returns the WGSL fragment shader code for the given shader key.
-pub fn fragment_shader(key: ShaderKey) -> String {
-    assemble_shader(ShaderType::Fragment, key.variant, key.colourer)
-}
-
-#[must_use]
-/// Assembles and returns the WGSL compute shader code for the given shader key.
-pub fn compute_shader(key: ShaderKey) -> String {
-    assemble_shader(ShaderType::Compute, key.variant, key.colourer)
-}
-
-#[must_use]
-/// Returns the WGSL shader code, either compute or fragment based on the flag.
-/// Intended for debugging.
-pub fn debug_output(key: ShaderKey, compute: bool) -> String {
-    if compute {
-        compute_shader(key)
-    } else {
-        fragment_shader(key)
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
     fn test_fragment_shader() {
-        let shader = fragment_shader(ShaderKey {
-            variant: ShaderVariant::General,
-            colourer: Colourer::BlackFade,
-        });
+        let shader = shader_source_for(
+            ShaderType::Fragment,
+            ShaderKey {
+                variant: ShaderVariant::General,
+                colourer: Colourer::BlackFade,
+            },
+        );
         assert!(shader.contains("fn main_fs"));
         assert!(shader.contains("fn main_vs"));
         assert!(shader.contains("Algorithm_Mandelbrot"));
@@ -155,10 +137,13 @@ mod tests {
 
     #[test]
     fn test_compute_shader() {
-        let shader = compute_shader(ShaderKey {
-            variant: ShaderVariant::General,
-            colourer: Colourer::BlackFade,
-        });
+        let shader = shader_source_for(
+            ShaderType::Compute,
+            ShaderKey {
+                variant: ShaderVariant::General,
+                colourer: Colourer::BlackFade,
+            },
+        );
         assert!(shader.contains("fn main_cs"));
         assert!(shader.contains("Algorithm_Mandelbrot"));
         assert!(shader.contains("struct FragmentConstants"));
@@ -186,8 +171,8 @@ mod tests {
             let mut key = ShaderKey::default();
             apply(&mut key, v);
             for (name, src) in [
-                ("fragment", fragment_shader(key)),
-                ("compute", compute_shader(key)),
+                ("fragment", shader_source_for(ShaderType::Fragment, key)),
+                ("compute", shader_source_for(ShaderType::Compute, key)),
             ] {
                 validate(&src).unwrap_or_else(|e| panic!("{name} {v:?} ({key:?}):\n{e}"));
             }

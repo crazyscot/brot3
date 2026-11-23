@@ -3,7 +3,6 @@ use brot3_lib::{
     COMPUTE_SHADER_THREADS,
     data::{FragmentConstants, PointResult},
     ui::{ShaderKey, ShaderVariant},
-    wgsl::compute_shader,
 };
 use easy_cast::{Cast as _, Conv as _};
 use glam::{UVec2, UVec3, Vec2};
@@ -332,9 +331,12 @@ impl ComputeController {
         let label: &'static str = variant.into();
         device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
-            source: wgpu::ShaderSource::Wgsl(std::borrow::Cow::Borrowed(&compute_shader(
-                ShaderKey { variant, colourer },
-            ))),
+            source: wgpu::ShaderSource::Wgsl(std::borrow::Cow::Borrowed(
+                &brot3_lib::wgsl::shader_source_for(
+                    brot3_lib::wgsl::ShaderType::Compute,
+                    ShaderKey { variant, colourer },
+                ),
+            )),
         })
     }
 

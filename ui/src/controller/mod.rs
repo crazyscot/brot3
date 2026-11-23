@@ -17,7 +17,7 @@ use brot3_lib::{
     BigComplexExt, CBig,
     data::{Flags, FragmentConstants, Modifier, PointResult},
     ui::{Channel, ShaderKey, UiState as BrotUiState, ViewportZoom},
-    wgsl::fragment_shader,
+    wgsl::shader_source_for,
 };
 use easy_cast::Conv as _;
 use easy_shader_runner::{
@@ -254,7 +254,7 @@ impl ControllerTrait for Controller {
     fn shader_source(&mut self, key: &str) -> Option<String> {
         let k = ShaderKey::from_str(key).ok()?;
         log::debug!("shader source requested for {key} -> {k} {k:?}");
-        Some(fragment_shader(k))
+        Some(shader_source_for(brot3_lib::wgsl::ShaderType::Fragment, k))
     }
 
     fn resize(&mut self, size: UVec2) {
