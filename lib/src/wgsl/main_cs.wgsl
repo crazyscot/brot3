@@ -2,7 +2,7 @@
 @group(1) @binding(0)
 var<storage, read_write> pixels: array<u32>;
 
-@compute @workgroup_size(64, 1, 1)
+@compute @workgroup_size(16, 8, 1)
 fn main_cs(@builtin(global_invocation_id) gid: vec3<u32>) {
     let x = gid.x;
     let y = gid.y;

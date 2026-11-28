@@ -64,4 +64,4 @@ pub fn main_fs(
 }
 
 /// Number of threads per workgroup for the compute shader
-pub const COMPUTE_SHADER_THREADS: UVec3 = uvec3(64, 1, 1);
+pub const COMPUTE_SHADER_THREADS: UVec3 = uvec3(16, 8, 1);
