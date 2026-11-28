@@ -1,8 +1,6 @@
 use std::{borrow::Cow, fmt::Display, str::FromStr};
 
-use brot3_idl::Colourer;
 use internment::Intern;
-use num_traits::AsPrimitive as _;
 
 use crate::ui::{ShaderVariant, UiState};
 
@@ -11,8 +9,6 @@ use crate::ui::{ShaderVariant, UiState};
 pub struct ShaderKey {
     /// The shader variant.
     pub variant: ShaderVariant,
-    /// The colourer used.
-    pub colourer: Colourer,
 }
 
 impl ShaderKey {
@@ -26,17 +22,15 @@ impl ShaderKey {
 
 impl From<ShaderKey> for usize {
     fn from(key: ShaderKey) -> Self {
-        (key.variant as usize) | (key.colourer as usize) << 8
+        key.variant as usize
     }
 }
 
 impl From<usize> for ShaderKey {
     fn from(value: usize) -> Self {
         // This must match From<ShaderKey> for usize
-        let tt = (value >> 8) & 0xff;
         Self {
             variant: ShaderVariant::from_repr(value & 0xff).unwrap_or_default(),
-            colourer: Colourer::from_repr(tt.as_()).unwrap_or_default(),
         }
     }
 }
@@ -45,7 +39,6 @@ impl From<&UiState> for ShaderKey {
     fn from(state: &UiState) -> Self {
         Self {
             variant: state.into(),
-            colourer: *state.palette.colourer,
         }
     }
 }
@@ -65,22 +58,20 @@ impl FromStr for ShaderKey {
                 .first()
                 .and_then(|s| ShaderVariant::from_str(s).ok())
                 .ok_or(InvalidShaderKey)?,
-            colourer: parts
-                .get(1)
-                .and_then(|s| Colourer::from_str(s).ok())
-                .ok_or(InvalidShaderKey)?,
         })
     }
 }
 
 impl Display for ShaderKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "{:?}_{:?}", self.variant, self.colourer)
+        write!(f, "{:?}", self.variant)
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use brot3_idl::Colourer;
+
     use super::*;
 
     #[test]
@@ -91,22 +82,18 @@ mod tests {
         assert_eq!(k, k2);
         let s = format!("{k}");
         assert!(s.contains(&format!("{:?}", k.variant)));
-        assert!(s.contains(&format!("{:?}", k.colourer)));
     }
 
     #[test]
     fn round_trip() {
         let k1 = ShaderKey {
             variant: ShaderVariant::MandelbrotPowInt,
-            colourer: Colourer::WhiteFade,
         };
         let k2 = ShaderKey {
-            variant: ShaderVariant::MandelbrotPowInt,
-            colourer: Colourer::BlackFade,
+            variant: ShaderVariant::MandelbrotPow2Deep,
         };
         let k3 = ShaderKey {
-            variant: ShaderVariant::MandelbrotPowInt,
-            colourer: Colourer::OneLoneCoder,
+            variant: ShaderVariant::General,
         };
         assert_ne!(k1, k2);
         assert_ne!(k1, k3);

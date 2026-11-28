@@ -1,7 +1,33 @@
 
 fn colour_pixel(data: PointResult) -> vec3<f32> {
     let iters = f32(data.iters) + data.iters_fraction;
-    return colour_impl(data, iters); // Provided by colour fragment
+    //return colour_impl(data, iters); // Provided by colour fragment
+    switch COLOURER {
+        case Colourer_BlackFade: {
+            return simple_cos(log(max(iters-3.0, 1.0)), vec3<f32>(1.0, 2.0, 3.0), vec3<f32>(0.0), -0.5);
+        }
+        case Colourer_IcyBlue: {
+            return powered_cos(log((iters + PI) / PI), vec3(PI, PI, 0.0), vec3(1.0, 1.0, -1.0), vec3(0.0, 0.0, 1.0), 4.0, 1.9);
+        }
+        case Colourer_Mandy: {
+            return simple_cos(sqrt(max(iters-3.0, 0.0)) * TAU, vec3<f32>(0.2, 0.14285, 0.090090), vec3<f32>(0.0), 0.5);
+        }
+        case Colourer_Monochrome2:{
+            return simple_cos(2.0*log(max(iters-3.0, 1.0)), vec3(1.0), vec3(0.0), 0.5);
+        }
+        case Colourer_Neon2: {
+            return powered_cos(log(max(iters-3.0, 1.0)) * 2.0, vec3(0.0, 2.0*PI/3.0, 4.0*PI/3.0), vec3(-1.0), vec3(1.0), 1.5, 1.2);
+        }
+        case Colourer_OneLoneCoder: {
+            return simple_cos(iters * 0.1, vec3(1.0), vec3(-FRAC_PI_2, -FRAC_PI_2 + TAU / 3.0, -FRAC_PI_2 + 2.0 * TAU / 3.0), 0.5);
+        }
+        case Colourer_WhiteFade: {
+            return simple_cos(log(max(iters-3.0, 1.0)), vec3<f32>(2.0, 1.5, 1.0), vec3<f32>(0.0), 0.5);
+        }
+        case Colourer_None, default: {
+            return vec3(0.0, 0.0, 1.0);
+        }
+    }
 }
 
 fn scaled_palette_offset() -> f32 {

@@ -31,7 +31,7 @@ const VARIANT_MANDELBROT_POW2_DEEP: &str = include_str!("wgsl/variant_mandelbrot
 #[must_use]
 /// Assembles and returns the WGSL shader code for the given shader type and key.
 pub fn shader_source_for(typ: ShaderType, key: ShaderKey) -> String {
-    let ShaderKey { variant, colourer } = key;
+    let ShaderKey { variant } = key;
     debug!("Assembling shader: type={typ:?}, key={key:?}");
     let type_fragment = match typ {
         ShaderType::Compute => MAIN_CS,
@@ -42,15 +42,6 @@ pub fn shader_source_for(typ: ShaderType, key: ShaderKey) -> String {
         ShaderVariant::MandelbrotPowInt => VARIANT_MANDELBROT_POWI,
         ShaderVariant::MandelbrotPow2Deep => VARIANT_MANDELBROT_POW2_DEEP,
     };
-    let colour_fragment = format!(
-        r"
-/* {colourer} */
-fn colour_impl(data: PointResult, iters: f32) -> vec3<f32> {{
-    return {};
-}}
-    ",
-        colour_impl(colourer)
-    );
 
     [
         "\n",
@@ -62,8 +53,6 @@ fn colour_impl(data: PointResult, iters: f32) -> vec3<f32> {{
         "\n",
         COLOUR_SHARED,
         "\n",
-        &colour_fragment,
-        "\n",
         COMPLEX_SHARED,
         "\n",
         variant_fragment,
@@ -72,63 +61,22 @@ fn colour_impl(data: PointResult, iters: f32) -> vec3<f32> {{
     .concat()
 }
 
-fn colour_impl(colourer: Colourer) -> &'static str {
-    match colourer {
-        Colourer::BlackFade => {
-            "simple_cos(log( max(iters-3.0, 1.0) ), vec3<f32>(1.0, 2.0, 3.0), vec3<f32>(0.0), -0.5)"
-        }
-        Colourer::IcyBlue => {
-            "powered_cos( log((iters + PI) / PI), vec3(PI, PI, 0.0), vec3(1.0, 1.0, -1.0), vec3(0.0, 0.0, 1.0), 4.0, 1.9 )"
-        }
-        Colourer::Mandy => {
-            "
-            simple_cos(
-                sqrt( max(iters-3.0, 0.0) ) * TAU,
-                vec3<f32>(0.2,       /* 1/5 */
-                          0.14285,   /* 1/7 */
-                          0.090090, /* 1/11 */),
-                vec3<f32>(0.0),
-                0.5
-            )
-        "
-        }
-        Colourer::Monochrome2 => {
-            "simple_cos(2.0*log(max(iters-3.0, 1.0)), vec3(1.0), vec3(0.0), 0.5)"
-        }
-        Colourer::Neon2 => {
-            "powered_cos( log(max(iters-3.0, 1.0)) * 2.0, vec3(0.0, 2.0*PI/3.0, 4.0*PI/3.0), vec3(-1.0), vec3(1.0), 1.5, 1.2 )"
-        }
-        Colourer::OneLoneCoder => {
-            "simple_cos(
-                iters * 0.1,
-                vec3(1.0),
-                vec3(
-                    -FRAC_PI_2,
-                    -FRAC_PI_2 + TAU / 3.0,
-                    -FRAC_PI_2 + 2.0 * TAU / 3.0,
-                ),
-                0.5
-            )"
-        }
-        Colourer::WhiteFade => {
-            "simple_cos(log( max(iters-3.0, 1.0) ), vec3<f32>(2.0, 1.5, 1.0), vec3<f32>(0.0), 0.5)"
-        }
-        Colourer::None => "vec3(0.0, 0.0, 1.0)",
-    }
-}
-
 /// A single shader constant, represented as a key-value pair
 pub type ShaderConst = (&'static str, f64);
 
-/// A collection of shader constants
+/// A collection of shader constant overrides ready to pass to the shader
 #[derive(Debug, Clone, PartialEq)]
 pub struct ShaderConstants {
+    /// The list of constants.
+    /// Note that the order of constants is significant, but only for efficiency: we set up the strings
+    /// in `default()`, updating them here.
     constants: Vec<ShaderConst>,
 }
 
 #[allow(missing_docs)]
 impl ShaderConstants {
     pub const POWER: &'static str = "POWER";
+    pub const COLOURER: &'static str = "COLOURER";
 
     #[must_use]
     pub fn borrowed(&self) -> Cow<'_, [ShaderConst]> {
@@ -137,13 +85,14 @@ impl ShaderConstants {
 
     pub fn update(&mut self, from: &UiState) {
         self.constants[0].1 = f32::from(from.exponent).into();
+        self.constants[1].1 = from.palette.colourer.into();
     }
 }
 
 impl Default for ShaderConstants {
     fn default() -> Self {
         Self {
-            constants: vec![(Self::POWER, 2.0)],
+            constants: vec![(Self::POWER, 2.0), (Self::COLOURER, Colourer::Neon2.into())],
         }
     }
 }
@@ -166,7 +115,6 @@ mod tests {
             ShaderType::Fragment,
             ShaderKey {
                 variant: ShaderVariant::General,
-                colourer: Colourer::BlackFade,
             },
         );
         assert!(shader.contains("fn main_fs"));
@@ -182,7 +130,6 @@ mod tests {
             ShaderType::Compute,
             ShaderKey {
                 variant: ShaderVariant::General,
-                colourer: Colourer::BlackFade,
             },
         );
         assert!(shader.contains("fn main_cs"));
@@ -229,11 +176,5 @@ mod tests {
     fn variants_validate() {
         use strum::IntoEnumIterator;
         check_dimension(ShaderVariant::iter(), |k, v| k.variant = v);
-    }
-
-    #[test]
-    fn colourers_validate() {
-        use strum::IntoEnumIterator;
-        check_dimension(Colourer::iter(), |k, v| k.colourer = v);
     }
 }

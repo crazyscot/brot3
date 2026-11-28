@@ -18,6 +18,7 @@ struct VertexOutput {
 var<immediate> constants: FragmentConstants;
 // Additional constants treated as pipeline overrides
 override POWER: u32 = 2u;
+override COLOURER: u32 = Colourer_Neon2;
 
 @group(0) @binding(0)
 var<storage, read> reference_points: array<vec2<f32>>;

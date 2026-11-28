@@ -1,4 +1,3 @@
-use brot3_idl::Colourer;
 use brot3_lib::{
     COMPUTE_SHADER_THREADS,
     data::{FragmentConstants, PointResult},
@@ -76,7 +75,7 @@ impl ComputeController {
             &bind_group_layouts.map(Some).collect::<Vec<_>>(),
         );
 
-        let shader = Self::load_shader(&device, key.variant, key.colourer);
+        let shader = Self::load_shader(&device, key.variant);
         let pipeline = Self::create_pipeline(
             &device,
             &pipeline_layout,
@@ -334,18 +333,14 @@ impl ComputeController {
         )
     }
 
-    fn load_shader(
-        device: &Device,
-        variant: ShaderVariant,
-        colourer: Colourer,
-    ) -> wgpu::ShaderModule {
+    fn load_shader(device: &Device, variant: ShaderVariant) -> wgpu::ShaderModule {
         let label: &'static str = variant.into();
         device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
             source: wgpu::ShaderSource::Wgsl(std::borrow::Cow::Borrowed(
                 &brot3_lib::wgsl::shader_source_for(
                     brot3_lib::wgsl::ShaderType::Compute,
-                    ShaderKey { variant, colourer },
+                    ShaderKey { variant },
                 ),
             )),
         })

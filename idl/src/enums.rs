@@ -232,6 +232,16 @@ macro_rules! enumdef {
                 &mut self.0
             }
         }
+        impl From<$ident> for f64 {
+            fn from(value: $ident) -> Self {
+                (value as u32).into()
+            }
+        }
+        impl From<WgslEnum<$ident>> for f64 {
+            fn from(value: WgslEnum<$ident>) -> Self {
+                (*value as u32).into()
+            }
+        }
     };
 }
 
