@@ -64,9 +64,6 @@ wgpu = { workspace = true, default-features = false, features = ["wgsl"] }
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { workspace = true, features = ["Win32_System_Console"] }
 
-[build-dependencies]
-strum = { workspace = true, features = ["std", "derive"] }
-
 [dev-dependencies]
 average = { workspace = true }
 

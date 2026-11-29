@@ -109,9 +109,6 @@ lto = "thin"
 debug = "line-tables-only"
 strip = "debuginfo"
 
-[profile.dev]
-package.spirv-tools-sys.opt-level = 1
-
 # I would really like to set this for spirv builds only.
 # At present this is achieved having shader_builder set an env var.
 # [profile.release.package."brot3-lib"]

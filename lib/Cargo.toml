@@ -50,7 +50,6 @@ dashu-float = { workspace = true }
 dashu = { workspace = true, features = ["serde"] }
 glam = { workspace = true, features = ["std", "bytemuck"] }
 log = { workspace = true }
-naga = { workspace = true }
 png = { workspace = true }
 rayon = { workspace = true }
 serde_json = { workspace = true }
@@ -63,6 +62,7 @@ criterion = { workspace = true, features = ["html_reports"] }
 derive_more = { workspace = true, features = ["debug"] }
 easy-cast = { workspace = true, default-features = true }
 gungraun = { workspace = true }
+naga = { workspace = true }
 pretty_assertions = { workspace = true }
 strum = { workspace = true }
 
