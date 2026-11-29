@@ -42,10 +42,10 @@ targets = [
 # If true, metadata will be collected with `--all-features`. Note that this can't
 # be toggled off if true, if you want to conditionally enable `--all-features` it
 # is recommended to pass `--all-features` on the cmd line instead
-all-features = false
+# all-features = true
 # If true, metadata will be collected with `--no-default-features`. The same
 # caveat with `all-features` applies
-no-default-features = true
+# no-default-features = true
 # If set, these feature will be enabled when collecting metadata. If `--features`
 # is specified on the cmd line they will take precedence over this option.
 # features = []
@@ -213,18 +213,14 @@ deny = [
 # exact = true
 
 skip = [
-  "itertools@0.10.5", # rustc-codegen-spirv
   "rustc-hash@1.1.0",
-  "object@0.36.7",
-  "ordered-float@2.10.1",
-  "toml_edit@0.19.15",
 ]
 # Certain crates/versions that will be skipped when doing duplicate detection.
 # Similarly to `skip` allows you to skip certain crates during duplicate
 # detection. Unlike skip, it also includes the entire tree of transitive
 # dependencies starting at the specified crate, up to a certain depth, which is
 # by default infinite.
-skip-tree = ["egui-winit@0.34.1", "windows-core"]
+skip-tree = ["egui-winit@0.36.2", "windows-core"]
 
 # This section is considered when running `cargo deny check sources`.
 # More documentation about the 'sources' section can be found here:

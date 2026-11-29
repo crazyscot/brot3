@@ -50,7 +50,7 @@ dashu-float = { workspace = true }
 dashu = { workspace = true, features = ["serde"] }
 glam = { workspace = true, features = ["std", "bytemuck"] }
 log = { workspace = true }
-naga = { version = "29.0", features = ["wgsl-in"] }
+naga = { workspace = true }
 png = { workspace = true }
 rayon = { workspace = true }
 serde_json = { workspace = true }

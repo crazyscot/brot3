@@ -50,6 +50,7 @@ image = { version = "0.25.10", default-features = false }
 itertools = "0.15.0"
 log = "0.4.31"
 mimalloc = "0.1.52"
+naga = { version = "30.0", features = ["wgsl-in"] }
 num-traits = { version = "0.2.19", default-features = false, features = ["libm"] }
 paste = "1.0.15"
 pico-args = "0.5.0"
