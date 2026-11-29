@@ -104,7 +104,6 @@ impl PointResult {
     ///
     /// # Panics
     /// If any of the checked conditions are not met
-    #[cfg(not(spirv))]
     pub fn assert_no_subnormals(&self) {
         assert!(self.iters_fraction().is_finite());
         assert!(self.angle().is_finite());

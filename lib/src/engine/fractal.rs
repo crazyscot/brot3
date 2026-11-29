@@ -6,20 +6,16 @@
 #![allow(missing_docs)]
 #![allow(clippy::needless_bitwise_bool)] // This makes sense in reducing warp divergence on GPU, even if it looks weird on CPU.
 
-#[cfg(not(spirv))]
 const DEBUG_FRACTAL: bool = false;
 
-#[cfg(not(spirv))]
 use dashu::base::Inverse;
 
-#[cfg(not(spirv))]
 use crate::CBig;
 pub(crate) use crate::{ESCAPE_THRESHOLD_LOGLOG2, ESCAPE_THRESHOLD_SQ};
 
 #[clippy::format_args]
 macro_rules! deprintln {
     ($($arg:tt)*) => {
-        #[cfg(not(spirv))]
         if DEBUG_FRACTAL {
             eprintln!($($arg)*);
         }
@@ -30,40 +26,17 @@ macro_rules! deprintln {
 #[allow(unused_macros)]
 macro_rules! xprintln {
     ($($arg:tt)*) => {
-        #[cfg(not(spirv))]
         eprintln!($($arg)*);
     };
 }
 
 use core::marker::PhantomData;
 
-#[cfg(spirv)]
-use crate::Real;
 use crate::{
     Complex, Vec2,
     data::{Algorithm, BoundaryClass, Flags, FragmentConstants, PointResult},
     maths::Exponentiator,
 };
-
-// *sigh* these are constants are pub(crate) in core
-const EXP_MASK_F32: u32 = 0x7F80_0000;
-const MAN_MASK_F32: u32 = 0x7F_FFFF;
-
-/// Infinity test lifted from `core::f32`.
-///
-/// Unfortunately, `f32::is_infinite()` relies on an embedded infinity literal, which the spirv
-/// verifier disallows.
-///
-/// Something similar could be done if we needed `f32::classify`, which relies on u8. Alas, spirv
-/// does not guarantee u8 is present.
-///
-/// So we rawdog it ourselves.
-///
-/// However, `f32::is_nan()` appears to be GPU-safe.
-fn f32_is_infinite(f: f32) -> bool {
-    let b = f.to_bits();
-    (b & EXP_MASK_F32 == EXP_MASK_F32) & (b & MAN_MASK_F32 == 0)
-}
 
 #[macro_export]
 /// Exponent dispatcher.
@@ -205,13 +178,6 @@ impl<'a, E: Exponentiator> RunningConstants<'a, E> {
         }
     }
 
-    #[cfg(spirv)]
-    fn first_of(ary: &[Vec2]) -> Complex {
-        // spir-v inserts a bounds check for us: if this fails the shader returns early
-        ary[0].into()
-    }
-
-    #[cfg(not(spirv))]
     fn first_of(ary: &[Vec2]) -> Complex {
         // outside of spir-v, there's a runtime check that panics, which we may not want to trigger
         // (test/benchmark code)
@@ -516,7 +482,7 @@ fn mandelbrot_family_iterate_algorithm<E: Exponentiator>(
         let power = consts.exponentiator.power();
         vars.dz_dist =
             consts.exponentiator.apply_power_minus_1_to(z_in) * vars.dz_dist * power + 1.0;
-        if f32_is_infinite(vars.dz_dist.re) | f32_is_infinite(vars.dz_dist.im) {
+        if vars.dz_dist.re.is_infinite() | vars.dz_dist.im.is_infinite() {
             vars.boundary = BoundaryClass::VeryClose;
         }
     }
@@ -552,7 +518,6 @@ fn mandelbrot_family_pre_modify_point_inner(z: &mut Complex, params: AlgorithmMo
     };
 }
 
-#[cfg(not(spirv))]
 /// Part of the high-precision perturbation-mode calculations on CPU.
 ///
 /// TODO: Someday, deduplicate this with `mandelbrot_family_pre_modify_point_inner`?
@@ -650,7 +615,7 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     // TODO: Non-2 exponents are not yet verified.
     if vars.boundary == BoundaryClass::Indeterminate {
         vars.dz_dist = 2.0 * *z_io * vars.dz_dist + 1.0;
-        if f32_is_infinite(vars.dz_dist.re) | f32_is_infinite(vars.dz_dist.im) {
+        if vars.dz_dist.re.is_infinite() | vars.dz_dist.im.is_infinite() {
             vars.boundary = BoundaryClass::VeryClose;
         }
     }
@@ -714,7 +679,6 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
 /// Updates a vector of reference points.
 ///
 /// The vector will be cleared and rewritten.
-#[cfg(not(spirv))]
 pub fn mandelbrot_perturbed_compute_reference_iters(
     points: &mut Vec<Vec2>,
     centre: &CBig,

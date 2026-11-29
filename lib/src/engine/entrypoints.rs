@@ -55,46 +55,6 @@ pub(crate) fn main_fs(
     *output = inspected.0.extend(1.0);
 }
 
-/// SPIRV `vertex` entrypoint.
-#[cfg(spirv)]
-pub(crate) fn main_vs(vert_id: i32, out_pos: &mut Vec4) {
-    let uv = vec2(((vert_id << 1) & 2).cast(), (vert_id & 2).cast());
-    // uv expresses the cycle: (0,0) (2,0) (0,2) (2,2)
-    let pos = 2.0 * uv - Vec2::ONE;
-    // pos expresses the cycle: (-1,-1) (3,-1) (-1,3) (3,3)
-
-    *out_pos = pos.extend(0.0).extend(1.0);
-}
-
-/// SPIRV compute shader entrypoint
-#[cfg(spirv)]
-pub(crate) fn main_cs(
-    gid: UVec3,
-    #[cfg(not(feature = "emulate_constants"))] constants: &FragmentConstants,
-    #[cfg(feature = "emulate_constants")] constants: &FragmentConstants,
-    pixels: &mut [u32],
-    perturbation_reference_points: &[Vec2],
-) {
-    // Input gid is the pixel address
-    let coord_int = gid.xy();
-    let coord = coord_int.as_vec2();
-
-    // viewport pixel size e.g. 1920x1080
-    let size = constants.viewport_size.as_vec2();
-    let pixel_spacing = constants.pixel_spacing();
-
-    // convert pixel coordinates to complex units such that (0,0) is at the centre of the viewport
-    let complex_offset = (coord - 0.5 * size) * pixel_spacing;
-
-    let render_data = engine::render(constants, complex_offset, perturbation_reference_points);
-    let colour = engine::colour_data(render_data, constants);
-
-    // no inspector marker in compute shader
-
-    let mut matrix = GridRefMut::new(constants.viewport_size.as_uvec2(), pixels);
-    matrix.set(gid.xy(), PackedRgba8::from(colour).0);
-}
-
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
@@ -110,24 +70,6 @@ mod tests {
     };
 
     const TEST_GRID_SIZE: UVec2 = uvec2(2560, 1440);
-
-    #[cfg(spirv)] // disabled for now
-    #[test]
-    fn vertex() {
-        let cases = &[
-            (0, vec4(-1., -1., 0., 1.)),
-            (1, vec4(3., -1., 0., 1.)),
-            (2, vec4(-1., 3., 0., 1.)),
-            (3, vec4(3., 3., 0., 1.)),
-            (4, vec4(-1., -1., 0., 1.)),
-        ];
-
-        for (id, expected) in cases {
-            let mut res = Vec4::default();
-            crate::main_vs(*id, &mut res);
-            assert_eq!(&res, expected, "failing case: {id}");
-        }
-    }
 
     fn test_frag_consts() -> FragmentConstants {
         FragmentConstants {
@@ -193,24 +135,5 @@ mod tests {
                 ulps <= 4
             );
         }
-    }
-
-    #[cfg(spirv)] // disabled for now
-    #[test]
-    fn compute_shader() {
-        let mut pixels = vec![0u32; (TEST_GRID_SIZE.x * TEST_GRID_SIZE.y) as usize];
-        let perturbation_reference_points = vec![];
-
-        let constants = test_frag_consts();
-
-        crate::main_cs(
-            uvec3(0, 0, 0),
-            &constants,
-            &mut pixels,
-            &perturbation_reference_points,
-        );
-
-        let expected_colour = PackedRgba8::from(RgbVec::from(vec3(0.0, 0.8745, 0.8745))).0;
-        assert_eq!(pixels[0], expected_colour);
     }
 }

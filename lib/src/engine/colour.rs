@@ -4,13 +4,11 @@
 
 #![allow(missing_docs)]
 
-#[cfg(not(spirv))]
 const DEBUG_COLOUR: bool = false;
 
 #[clippy::format_args]
 macro_rules! deprintln {
     ($($arg:tt)*) => {
-        #[cfg(not(spirv))]
         if DEBUG_COLOUR {
             eprintln!($($arg)*);
         }
@@ -19,8 +17,6 @@ macro_rules! deprintln {
 
 use core::f32::consts::{FRAC_PI_2, PI, TAU};
 
-#[cfg(spirv)]
-use crate::Real;
 use crate::{
     Vec3,
     data::{BoundaryClass, Colourer, FragmentConstants, Modifier, PointResult},
@@ -33,7 +29,6 @@ const ZERO: Vec3 = Vec3::ZERO;
 #[must_use]
 /// Computes the colour of a point based on the provided colouring algorithm and parameters.
 pub fn colour_data(data: PointResult, constants: &FragmentConstants) -> RgbVec {
-    #[cfg(not(spirv))]
     // Early short-cutting is good on CPU but bad on SPIR-V?
     if data.inside() {
         return RgbVec::BLACK;

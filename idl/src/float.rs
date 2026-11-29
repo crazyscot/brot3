@@ -2,8 +2,6 @@
 //!
 //! (c) 2026 Ross Younger
 
-#![cfg(not(spirv))]
-
 /// Helper trait for float comparisons
 #[allow(missing_docs)]
 pub trait FloatIsNear {

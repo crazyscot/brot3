@@ -3,8 +3,6 @@
 //!
 //! (c) 2026 Ross Younger
 
-#![cfg(not(spirv))]
-
 use std::fmt;
 
 use easy_cast::ConvApprox as _;

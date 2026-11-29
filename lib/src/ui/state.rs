@@ -117,7 +117,6 @@ impl UiState {
 
     /// Converts the UI state to a string for display purposes. This is used in the metadata
     /// and default filename of saved images.
-    #[cfg(not(spirv))]
     #[must_use]
     pub fn display_string(&self, separator: char) -> String {
         use crate::{engine::DEFAULT_FRACTAL_PLANE_SIZE, ui::Exponent};
@@ -137,21 +136,18 @@ impl UiState {
         )
     }
 
-    #[cfg(not(spirv))]
     /// Saves this state object to a JSON save file (via the `UiStateSaveFile` intermediate type,
     /// for a version check)
     pub fn save(&self, path: &Path) -> Result<(), LibError> {
         UiStateSaveFile::from(self.clone()).save(&path)
     }
 
-    #[cfg(not(spirv))]
     /// Loads a state object from a JSON save file (via the `UiStateSaveFile` intermediate type,
     /// for a version check)
     pub fn load_json(path: &impl AsRef<Path>) -> Result<Self, LibError> {
         UiStateSaveFile::load(path)
     }
 
-    #[cfg(not(spirv))]
     /// Loads a state object from a PNG file containing a `uistate` chunk, which is expected to
     /// contain a JSON serialization of a `UiState`.
     ///
@@ -178,7 +174,6 @@ impl UiState {
         Err(LibError::PngHadNoStateData)
     }
 
-    #[cfg(not(spirv))]
     /// Loads the state from the given file, of any supported type (currently JSON or PNG).
     ///
     /// *NOTE:* Caller is responsible for figuring out whether to enable perturbation mode or other
@@ -208,7 +203,6 @@ impl UiState {
         }
     }
 }
-#[cfg(not(spirv))]
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 /// Contents of a save file containing the UI state and its version.
 pub struct UiStateSaveFile {

@@ -7,8 +7,6 @@
 use num_traits::AsPrimitive as _;
 
 use crate::Complex;
-#[cfg(spirv)]
-use crate::Real;
 
 pub trait Exponentiator: Copy + Clone {
     fn apply_to(self, z: Complex) -> Complex;

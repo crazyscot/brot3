@@ -9,7 +9,6 @@ pub(crate) mod fractal;
 pub use colour::colour_data;
 pub use fractal::AlgorithmModifiers;
 pub use fractal::MandelbrotPerturbed;
-#[cfg(not(spirv))]
 pub use fractal::mandelbrot_perturbed_compute_reference_iters;
 pub use fractal::render;
 // Expose internals for use by benchmarks

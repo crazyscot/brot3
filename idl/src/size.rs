@@ -2,7 +2,6 @@
 //!
 //! Based on earlier work by Abel <abel465@gmail.com>, see <https://github.com/abel465/mandelbrot>
 
-#[cfg(not(spirv))]
 use core::str::FromStr;
 
 use bytemuck::NoUninit;
@@ -118,7 +117,6 @@ impl From<Size> for UVec2 {
     }
 }
 
-#[cfg(not(spirv))]
 impl FromStr for Size {
     type Err = String;
 
@@ -139,7 +137,6 @@ impl FromStr for Size {
     }
 }
 
-#[cfg(not(spirv))]
 impl std::fmt::Display for Size {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "{},{}", self.width, self.height)

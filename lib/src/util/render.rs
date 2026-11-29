@@ -1,8 +1,6 @@
 //! Whole-frame rendering (CPU only)
 // these functions are here so they can be benchmarked without the overhead of the UI crate
 
-#![cfg(not(target_arch = "spirv"))]
-
 use easy_cast::CastApprox;
 use rayon::prelude::*;
 

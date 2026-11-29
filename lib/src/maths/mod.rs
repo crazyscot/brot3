@@ -1,6 +1,5 @@
 //! Mathematical operations
 
-#[cfg(not(spirv))]
 pub(crate) use brot3_idl::FloatIsNear;
 
 mod exponentiation;

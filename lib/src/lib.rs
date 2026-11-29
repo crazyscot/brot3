@@ -1,9 +1,8 @@
 //! Shared definitions and utilities used throughout brot3.
 //!
-//! This is a separate crate for efficiency of unit testing, without having to incur
+//! This was a separate crate for efficiency of unit testing, without having to incur
 //! the penalty of building spirv-builder and the shader for spirv.
 
-#![cfg_attr(spirv, no_std)]
 #![cfg_attr(all(coverage_nightly, test), feature(coverage_attribute))]
 
 //! ## Feature flags
@@ -44,19 +43,12 @@ const ESCAPE_THRESHOLD_LOGLOG2: f32 = 1.732_020_9; // ESCAPE_THRESHOLD.log2().lo
 
 /// SPIRV `fragment` entrypoint.
 /// This does the iteration and rendering work.
-//#[spirv(fragment)]
 pub fn main_fs(
-    //#[spirv(frag_coord)]
     frag_coord: Vec4,
 
-    #[cfg(not(feature = "emulate_constants"))]
-    //#[spirv(push_constant)]
-    constants: &FragmentConstants,
-    #[cfg(feature = "emulate_constants")]
-    //#[spirv(storage_buffer, descriptor_set = 1, binding = 0)]
-    constants: &FragmentConstants,
+    #[cfg(not(feature = "emulate_constants"))] constants: &FragmentConstants,
+    #[cfg(feature = "emulate_constants")] constants: &FragmentConstants,
 
-    //#[spirv(storage_buffer, descriptor_set = 0, binding = 0)]
     perturbation_reference_points: &[Vec2],
     output: &mut Vec4,
 ) {

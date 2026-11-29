@@ -1,26 +1,22 @@
 //! GPU-friendly representation of the exponent
 // (c) 2025-26 Ross Younger
 
-#[cfg(not(spirv))]
 use std::str::FromStr;
 
 use bytemuck::NoUninit;
-#[cfg(not(spirv))]
 use easy_cast::{CastTo as _, Floor};
 use my_wgsl::WgslCompatible;
-#[cfg(not(spirv))]
 use serde::{Deserialize, Serialize};
 
 use super::enums::NumericType;
-#[cfg(not(spirv))]
 use crate::Exponent;
 use crate::enums::WgslEnum;
 
 /// The exponent for the fractal, in a GPU-friendly format. It can be an integer or a real number.
 #[derive(Copy, Clone, Debug, PartialEq, NoUninit, WgslCompatible)]
 #[repr(C)]
-#[cfg_attr(not(spirv), derive(Serialize, Deserialize))]
-#[cfg_attr(not(spirv), serde(into = "Exponent", from = "Exponent"))]
+#[derive(Serialize, Deserialize)]
+#[serde(into = "Exponent", from = "Exponent")]
 pub struct PushExponent {
     /// The type of the exponent, which determines which of the other fields are used.
     pub typ: WgslEnum<NumericType>,
@@ -40,7 +36,6 @@ impl Default for PushExponent {
     }
 }
 
-#[cfg(not(spirv))]
 impl TryFrom<i32> for PushExponent {
     type Error = String;
 
@@ -56,7 +51,6 @@ impl TryFrom<i32> for PushExponent {
     }
 }
 
-#[cfg(not(spirv))]
 impl TryFrom<f32> for PushExponent {
     type Error = String;
 
@@ -89,7 +83,6 @@ impl From<PushExponent> for f32 {
     }
 }
 
-#[cfg(not(spirv))]
 impl FromStr for PushExponent {
     type Err = String;
 
@@ -100,7 +93,6 @@ impl FromStr for PushExponent {
     }
 }
 
-#[cfg(not(spirv))]
 impl PushExponent {
     /// Maximum exponent value
     pub const MAX: f32 = 20.0;

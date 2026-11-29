@@ -1,12 +1,10 @@
 // (c) 2026 Ross Younger
 
 use easy_cast::CastApprox as _;
-#[cfg(not(spirv))]
 use serde::{Deserialize, Serialize};
 
 /// Newtype to centralise the display formatting logic
-#[derive(Copy, Clone, Debug)]
-#[cfg_attr(not(spirv), derive(Serialize, Deserialize))]
+#[derive(Copy, Clone, Debug, Serialize, Deserialize)]
 #[repr(transparent)]
 pub struct ViewportZoom(pub f64);
 
@@ -23,7 +21,6 @@ impl ViewportZoom {
 
     /// Relate the current axis size to the nominal initial size to get a more
     /// intuitive zoom readout.
-    #[cfg(not(spirv))]
     #[must_use]
     pub fn display_string(
         self,

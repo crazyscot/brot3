@@ -4,8 +4,6 @@
 
 use float_eq::float_eq;
 
-#[cfg(spirv)]
-use crate::Real;
 use crate::Vec3;
 
 /// RGB colour space.

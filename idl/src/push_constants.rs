@@ -13,8 +13,8 @@ use crate::{
 };
 
 #[derive(Copy, Clone, Debug, WgslCompatible)]
-// We only derive NoUninit on non-spirv, because Vec2 is not marked as NoUninit on spirv builds.
-#[cfg_attr(not(spirv), derive(NoUninit))]
+// We used to only derive NoUninit on non-spirv, because Vec2 is not marked as NoUninit on spirv builds.
+#[derive(NoUninit)]
 #[repr(C)]
 #[repr(align(8))]
 /// Shader push constants
@@ -74,8 +74,9 @@ impl FragmentConstants {
     }
 }
 
-#[derive(Copy, Clone, Debug, NoUninit, PartialEq, WgslCompatible)]
-#[cfg_attr(not(spirv), derive(serde::Serialize, serde::Deserialize))]
+#[derive(
+    Copy, Clone, Debug, NoUninit, PartialEq, WgslCompatible, serde::Serialize, serde::Deserialize,
+)]
 #[repr(C)]
 /// Colouring palette selection and parameters
 pub struct Palette {
