@@ -27,7 +27,7 @@ ui = [
   "egui_extras",
   "rfd",
   "dirs",
-  "chrono",
+  "jiff",
   "scopeguard",
 ]
 
@@ -36,7 +36,6 @@ ui = [
 brot3-idl = { workspace = true }
 brot3-lib = { workspace = true }
 bytemuck = { workspace = true }
-chrono = { workspace = true, features = ["clock"], optional = true }
 clap = { workspace = true, features = ["derive", "wrap_help"] }
 derive_more = { workspace = true, default-features = false, features = ["debug"] }
 dirs = { workspace = true, optional = true }
@@ -50,6 +49,7 @@ glam = { workspace = true }
 # image is indirectly used, for unpicking PNGs
 image = { workspace = true, features = ["png"] }
 itertools = { workspace = true }
+jiff = { workspace = true, optional = true }
 log = { workspace = true }
 mimalloc = { workspace = true }
 png = { workspace = true }

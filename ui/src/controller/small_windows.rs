@@ -9,6 +9,7 @@ use std::{
 use brot3_lib::{data::RenderMode, ui::UiState};
 use easy_cast::{Cast as _, ConvApprox as _};
 use easy_shader_runner::{UiState as EsrUiState, egui};
+use jiff::ZonedDateTime;
 use rfd::FileDialog;
 use tokio::task::JoinHandle;
 
@@ -169,7 +170,7 @@ impl super::Controller {
         if self.try_set_load_save_active() {
             let default_filename = format!(
                 "brot3_{datetime}_{description}.png",
-                datetime = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S"),
+                datetime = ZonedDateTime::now().strftime("%Y-%m-%d_%H-%M-%S"),
                 description = self.state.display_string('_'),
             );
 
@@ -207,7 +208,7 @@ impl super::Controller {
         if self.try_set_load_save_active() {
             let default_filename = format!(
                 "brot3_{datetime}.json",
-                datetime = chrono::Local::now().format("%Y-%m-%d_%H-%M-%S"),
+                datetime = ZonedDateTime::now().strftime("%Y-%m-%d_%H-%M-%S"),
             );
 
             let save_dialog = FileDialog::new()

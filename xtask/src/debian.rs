@@ -107,7 +107,7 @@ fn create_dch(args: &DebPackageMeta, destdir: &Path) -> Result<()> {
     // But we know exactly what this file has to contain, so we'll cut to the chase.
     let outpath = destdir.to_path_buf().join("changelog.Debian");
     let mut outfile = File::create(&outpath)?;
-    let date = chrono::Local::now().to_rfc2822();
+    let date = jiff::fmt::rfc2822::to_string(&jiff::ZonedDateTime::now())?;
     write!(
         outfile,
         r"{package} ({version}) {distro}; urgency=medium

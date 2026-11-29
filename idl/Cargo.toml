@@ -16,7 +16,7 @@ const-default.workspace = true
 easy-cast = { workspace = true, default-features = false, features = ["libm"] }
 float_eq.workspace = true
 glam = { workspace = true, features = ["std", "bytemuck"] }
-my-wgsl = "0.1.5"
+my-wgsl = { workspace = true }
 num-traits.workspace = true
 serde = { workspace = true, features = ["derive"] }
 strum = { workspace = true, default-features = false, features = ["derive"] }

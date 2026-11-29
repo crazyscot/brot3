@@ -9,8 +9,8 @@ repository.workspace = true
 
 [dependencies]
 anyhow = { workspace = true }
-chrono = { workspace = true, features = ["clock"] }
 flate2 = { workspace = true }
+jiff = { workspace = true }
 pico-args = { workspace = true }
 # xshell = "0.2.7"
 
