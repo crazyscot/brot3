@@ -6,7 +6,7 @@
 
 # Enable nightly options in stable toolchain:
 # Default unstable_features = false
-unstable_features = true
+# unstable_features = true
 
 # Default use_try_shorthand = false
 use_try_shorthand = true
@@ -22,34 +22,34 @@ edition = "2024"
 style_edition = "2024"
 use_small_heuristics = "Default"
 max_width = 100
-indent_style = "Block"
-trailing_comma = "Vertical"
-blank_lines_lower_bound = 0
-blank_lines_upper_bound = 1
-normalize_doc_attributes = true
+# indent_style = "Block"
+# trailing_comma = "Vertical"
+# blank_lines_lower_bound = 0
+# blank_lines_upper_bound = 1
+# normalize_doc_attributes = true
 
 # Line endings will be converted to \n.
 newline_style = "Unix"
 
 # Break comments to fit on the line
-comment_width = 100
-wrap_comments = true
-format_code_in_doc_comments = true
+# comment_width = 100
+# wrap_comments = true
+# format_code_in_doc_comments = true
 
 # Reorder import and extern crate statements alphabetically in groups (a group
 # is separated by a newline).
 reorder_imports = true
 
 # Reorder impl items. type and const are put first, then macros and methods.
-reorder_impl_items = true
+# reorder_impl_items = true
 
 # Merge imports from the same crate into a single use statement. Conversely,
 # imports from different crates are split into separate statements.
-imports_granularity = "Crate"
+# imports_granularity = "Crate"
 
 # Discard existing import groups, and create three groups for: std/core/alloc,
 # extern, self/super/crate imports
-group_imports = "StdExternalCrate"
+# group_imports = "StdExternalCrate"
 
 # Third party code is formatted upstream.
-ignore = ["/build/", "/*-build/", "/build-*/", "/vendor/"]
+# ignore = ["/build/", "/*-build/", "/build-*/", "/vendor/"]
