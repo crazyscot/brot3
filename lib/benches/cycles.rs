@@ -30,11 +30,6 @@ fn it_alg_setup(algorithm: Algorithm) -> RunningConstants<'static, Power2> {
     RunningConstants::standard_with(Complex::new(-0.75, 0.0), Power2 {}, algorithm)
 }
 
-const _: () = assert!(
-    cfg!(feature = "variable-exponent"),
-    "variable-exponent is required"
-);
-
 #[library_benchmark]
 #[bench::special2(it_setup(Power2{}))]
 #[bench::special3(it_setup(Power3{}))]

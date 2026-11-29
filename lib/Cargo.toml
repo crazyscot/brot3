@@ -19,29 +19,15 @@ crate-type = ["rlib"]
 [[bench]]
 name = "cycles"
 harness = false
-required-features = ["perturbation-mode", "standard-mode", "variable-exponent"]
 
 [[bench]]
 name = "criterion"
 harness = false
-required-features = ["perturbation-mode"]
 
 [features]
 default = []
 ## Emulate push constants. Useful if the GPU does not support PUSH_CONSTANTS.
 emulate_constants = []
-## Include support for all fractals in the shader. If not set, builds only the original Mandelbrot set and Mandeldrop.
-all-fractals = []
-## Include support for variable exponents in the shader. If not set, builds for the fixed standard exponent of 2.
-variable-exponent = []
-## Support for perturbation mode in the shader.
-## At least one of standard-mode and perturbation-mode must be set.
-perturbation-mode = []
-## Support for standard mode in the shader.
-## At least one of standard-mode and perturbation-mode must be set.
-standard-mode = []
-## Support for distance estimate calculations in the shader (which are moderately expensive)
-distance-estimate = []
 
 [dependencies]
 brot3-idl = { workspace = true }

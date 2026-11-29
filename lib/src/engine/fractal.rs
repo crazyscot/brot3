@@ -46,10 +46,9 @@ use crate::{
 };
 
 // *sigh* these are constants are pub(crate) in core
-#[cfg(feature = "distance-estimate")]
 const EXP_MASK_F32: u32 = 0x7F80_0000;
-#[cfg(feature = "distance-estimate")]
 const MAN_MASK_F32: u32 = 0x7F_FFFF;
+
 /// Infinity test lifted from `core::f32`.
 ///
 /// Unfortunately, `f32::is_infinite()` relies on an embedded infinity literal, which the spirv
@@ -61,7 +60,6 @@ const MAN_MASK_F32: u32 = 0x7F_FFFF;
 /// So we rawdog it ourselves.
 ///
 /// However, `f32::is_nan()` appears to be GPU-safe.
-#[cfg(feature = "distance-estimate")]
 fn f32_is_infinite(f: f32) -> bool {
     let b = f.to_bits();
     (b & EXP_MASK_F32 == EXP_MASK_F32) & (b & MAN_MASK_F32 == 0)
@@ -118,7 +116,7 @@ pub fn render(
     let point = offset + constants.viewport_translate;
     let dc = Complex::from(offset);
 
-    let c = if cfg!(feature = "all-fractals") && constants.algorithm.0 == Algorithm::Mandeldrop {
+    let c = if constants.algorithm.0 == Algorithm::Mandeldrop {
         Complex::from(point).recip()
     } else {
         Complex::from(point)
@@ -143,45 +141,10 @@ pub fn render(
 
     let mut result: PointResult;
 
-    cfg_if::cfg_if! {
-        if #[cfg(all(feature = "standard-mode", feature = "perturbation-mode"))] {
-            cfg_if::cfg_if! {
-                if #[cfg(feature = "variable-exponent")] {
-                    if constants.flags.contains(Flags::PERTURBATION_MODE) {
-                        result = exponent_monomorph!(constants.exponent, run_fractal, MandelbrotPerturbed);
-                    } else {
-                        result = exponent_monomorph!(constants.exponent, run_fractal, MandelbrotFamily);
-                    }
-                } else {
-                    if constants.flags.contains(Flags::PERTURBATION_MODE) {
-                        result = run_fractal!(crate::maths::Power2 {}, MandelbrotPerturbed);
-                    } else {
-                        result = run_fractal!(crate::maths::Power2 {}, MandelbrotFamily);
-                    }
-                }
-            }
-        } else if #[cfg(feature = "perturbation-mode")] {
-            // This is a perturbation-only shader
-            debug_assert!(constants.flags.contains(Flags::PERTURBATION_MODE));
-            cfg_if::cfg_if! {
-                if #[cfg(feature = "variable-exponent")] {
-                    result = exponent_monomorph!(constants.exponent, run_fractal, MandelbrotPerturbed);
-                } else {
-                    result = run_fractal!(crate::maths::Power2 {}, MandelbrotPerturbed);
-                }
-            }
-        } else {
-            // Standard mode (or no mode selected)
-            debug_assert!(!constants.flags.contains(Flags::PERTURBATION_MODE));
-            cfg_if::cfg_if! {
-                if #[cfg(feature = "variable-exponent")] {
-                    result = exponent_monomorph!(constants.exponent, run_fractal, MandelbrotFamily);
-                } else {
-                    // Standard mode with no variable exponent support: just power 2
-                    result = run_fractal!(crate::maths::Power2 {}, MandelbrotFamily);
-                }
-            }
-        }
+    if constants.flags.contains(Flags::PERTURBATION_MODE) {
+        result = exponent_monomorph!(constants.exponent, run_fractal, MandelbrotPerturbed);
+    } else {
+        result = exponent_monomorph!(constants.exponent, run_fractal, MandelbrotFamily);
     }
 
     if constants.flags.contains(Flags::ITERATION_CULL) & !result.inside() {
@@ -209,22 +172,16 @@ where
 {
     /// Absolute complex address of the point we are rendering
     c: Complex,
-    #[cfg(feature = "all-fractals")]
     algorithm: Algorithm,
-    #[cfg(feature = "all-fractals")]
     modifiers: AlgorithmModifiers,
-    #[cfg(feature = "perturbation-mode")]
     /// Relative complex address of the point we are rendering (relative to the centre of the
     /// viewport). Used only in perturbation mode.
     dc: Complex,
     /// Reference points (only used in perturbation mode)
-    #[cfg(feature = "perturbation-mode")]
     #[doc(hidden)]
     pub reference_points: &'a [Vec2],
     /// Cache of the first reference point (only used in perturbation mode)
-    #[cfg(feature = "perturbation-mode")]
     reference_point_0: Complex,
-    #[cfg(feature = "variable-exponent")]
     exponentiator: E,
     phantom: PhantomData<&'a E>,
 }
@@ -238,30 +195,22 @@ impl<'a, E: Exponentiator> RunningConstants<'a, E> {
     ) -> Self {
         Self {
             c,
-            #[cfg(feature = "all-fractals")]
             algorithm,
-            #[cfg(feature = "all-fractals")]
             modifiers: AlgorithmModifiers::from(algorithm),
-            #[cfg(feature = "perturbation-mode")]
             dc: Complex::ZERO,
-            #[cfg(feature = "perturbation-mode")]
             reference_points: &[],
-            #[cfg(feature = "perturbation-mode")]
             reference_point_0: Complex::ZERO,
-            #[cfg(feature = "variable-exponent")]
             exponentiator,
             phantom: PhantomData,
         }
     }
 
-    #[cfg(feature = "perturbation-mode")]
     #[cfg(spirv)]
     fn first_of(ary: &[Vec2]) -> Complex {
         // spir-v inserts a bounds check for us: if this fails the shader returns early
         ary[0].into()
     }
 
-    #[cfg(feature = "perturbation-mode")]
     #[cfg(not(spirv))]
     fn first_of(ary: &[Vec2]) -> Complex {
         // outside of spir-v, there's a runtime check that panics, which we may not want to trigger
@@ -283,17 +232,11 @@ impl<'a, E: Exponentiator> RunningConstants<'a, E> {
     ) -> RunningConstants<'a, E> {
         RunningConstants {
             c,
-            #[cfg(feature = "all-fractals")]
             algorithm,
-            #[cfg(feature = "all-fractals")]
             modifiers: AlgorithmModifiers::from(algorithm),
-            #[cfg(feature = "variable-exponent")]
             exponentiator,
-            #[cfg(feature = "perturbation-mode")]
             dc,
-            #[cfg(feature = "perturbation-mode")]
             reference_points,
-            #[cfg(feature = "perturbation-mode")]
             reference_point_0: Self::first_of(reference_points),
             phantom: PhantomData,
         }
@@ -307,21 +250,15 @@ impl<'a, E: Exponentiator> RunningConstants<'a, E> {
 /// may not modify it.
 #[allow(missing_debug_implementations)]
 pub struct RunningVariables {
-    #[cfg(feature = "distance-estimate")]
     dz_dist: Complex,
-    #[cfg(feature = "distance-estimate")]
     boundary: BoundaryClass,
-    #[cfg(feature = "perturbation-mode")]
     dz_perturb: Complex,
-    #[cfg(feature = "perturbation-mode")]
     ref_iter: usize,
-    #[cfg(feature = "perturbation-mode")]
     next_refpoint: Complex,
 }
 
 /// Having a match expression in a hot loop hurts performance pretty badly,
 /// so we're reducing it down to some simple boolean decisions.
-#[cfg(feature = "all-fractals")]
 #[derive(Default, Copy, Clone, Debug)]
 #[allow(clippy::struct_excessive_bools)]
 pub struct AlgorithmModifiers {
@@ -333,7 +270,6 @@ pub struct AlgorithmModifiers {
     premod_im_conjugate: bool,
 }
 
-#[cfg(all(feature = "all-fractals", not(spirv)))]
 impl AlgorithmModifiers {
     fn premod_does_anything(self) -> bool {
         self.premod_re_abs | self.premod_im_abs | self.premod_im_conjugate
@@ -344,14 +280,12 @@ impl AlgorithmModifiers {
     }
 }
 
-#[cfg(feature = "all-fractals")]
 impl From<&FragmentConstants> for AlgorithmModifiers {
     fn from(consts: &FragmentConstants) -> Self {
         AlgorithmModifiers::from(*consts.algorithm)
     }
 }
 
-#[cfg(feature = "all-fractals")]
 impl From<Algorithm> for AlgorithmModifiers {
     fn from(algorithm: Algorithm) -> Self {
         let mut rv = AlgorithmModifiers::default();
@@ -405,16 +339,9 @@ where
         // arithmetic that avoids running max_iter iterations for a large fraction of pixels.
         //   Main cardioid:    q·(q + (re-¼)) ≤ ¼·im²,  where q = (re-¼)² + im²
         //   Period-2 bulb:    (re+1)² + im² < 1/16
-        #[cfg(feature = "variable-exponent")]
         #[allow(clippy::float_cmp)]
         let power_is_two = self.consts.exponentiator.power() == 2.0;
-        #[cfg(not(feature = "variable-exponent"))]
-        let power_is_two = true;
-
-        #[cfg(feature = "all-fractals")]
         let standard_mandelbrot = self.consts.algorithm == Algorithm::Mandelbrot;
-        #[cfg(not(feature = "all-fractals"))]
-        let standard_mandelbrot = true;
 
         #[allow(clippy::float_cmp)]
         if power_is_two & standard_mandelbrot {
@@ -434,7 +361,6 @@ where
         let mut iters = 0;
         let mut vars = RunningVariables::default();
         F::prepare_vars(&self.consts, &mut vars);
-        #[cfg(feature = "distance-estimate")]
         if !self.frag.flags.contains(Flags::DISTANCE_ESTIMATE) {
             // Set to something other than Indeterminate to skip the calculation
             vars.boundary = BoundaryClass::DontCare;
@@ -446,7 +372,6 @@ where
         let max_iter = self.frag.max_iter;
 
         loop {
-            #[cfg(feature = "all-fractals")]
             F::pre_modify_point(&self.consts, &mut z);
             prev_z = z;
             prev_norm_sqr = norm_sqr;
@@ -454,7 +379,6 @@ where
             iters += 1;
             norm_sqr = z.abs_sq();
             deprintln!("DBG: iters={iters}, z={z}, |z|^2={norm_sqr}");
-            #[cfg(feature = "distance-estimate")]
             deprintln!("dz_dist={}", vars.dz_dist);
             if (iters >= max_iter) | (norm_sqr >= ESCAPE_THRESHOLD_SQ) {
                 break;
@@ -471,9 +395,6 @@ where
 
         // abs() overflows on deeper zooms, so use geometry to calculate |dz_dist| differently.
 
-        #[cfg(not(feature = "distance-estimate"))]
-        let boundary = BoundaryClass::Indeterminate;
-        #[cfg(feature = "distance-estimate")]
         let boundary = if vars.boundary == BoundaryClass::Indeterminate {
             let za = z.abs();
             // Branchless ln(za): when za==0, iters==max_iter (escape requires norm_sqr >=
@@ -519,10 +440,7 @@ where
         };
         let log_log_zn = (floored.log2() * 0.5).log2();
 
-        #[cfg(feature = "variable-exponent")]
         let log_term = log_log_zn / self.consts.exponentiator.log2();
-        #[cfg(not(feature = "variable-exponent"))]
-        let log_term = log_log_zn;
 
         let smoothed_iters = 1. + ESCAPE_THRESHOLD_LOGLOG2 - log_term;
 
@@ -538,7 +456,6 @@ pub trait AlgorithmDetail<'a, E: Exponentiator> {
     /// Pre-modifies a point before applying the algorithm.
     ///
     /// Override as necessary.
-    #[cfg(feature = "all-fractals")]
     fn pre_modify_point(_consts: &RunningConstants<'a, E>, _z_io: &mut Complex) {}
 
     /// Sets up the running variables before the hot loop starts.
@@ -577,31 +494,24 @@ fn mandelbrot_family_iterate_algorithm<E: Exponentiator>(
     let z_in = *z_buf;
 
     // Raise z to the given power ...
-    #[cfg(feature = "variable-exponent")]
     let mut z = consts.exponentiator.apply_to(z_in);
-    #[cfg(not(feature = "variable-exponent"))]
-    let mut z = z_in * z_in;
 
-    #[cfg(feature = "all-fractals")]
-    {
-        let params = &consts.modifiers;
-        // Algorithm difference here:
-        // Celtic uses z_re_abs instead of z_re.
-        // Variant may or may not take z_re_abs depending on the iters count.
-        let z_re = z.re;
-        let z_re_abs = z_re.abs();
-        let is_odd = !iters.is_multiple_of(2);
+    let params = &consts.modifiers;
+    // Algorithm difference here:
+    // Celtic uses z_re_abs instead of z_re.
+    // Variant may or may not take z_re_abs depending on the iters count.
+    let z_re = z.re;
+    let z_re_abs = z_re.abs();
+    let is_odd = !iters.is_multiple_of(2);
 
-        let use_z_re_abs = params.iter_re_abs | (params.iter_re_variant & is_odd);
-        z.re = if use_z_re_abs { z_re_abs } else { z_re };
-    }
+    let use_z_re_abs = params.iter_re_abs | (params.iter_re_variant & is_odd);
+    z.re = if use_z_re_abs { z_re_abs } else { z_re };
 
     // ... and add the constant value
     z += consts.c;
 
     // Send output
     *z_buf = z;
-    #[cfg(feature = "distance-estimate")]
     if vars.boundary == BoundaryClass::Indeterminate {
         let power = consts.exponentiator.power();
         vars.dz_dist =
@@ -613,7 +523,6 @@ fn mandelbrot_family_iterate_algorithm<E: Exponentiator>(
 }
 
 #[inline]
-#[cfg(feature = "all-fractals")]
 fn mandelbrot_family_pre_modify_point<E: Exponentiator>(
     consts: &RunningConstants<'_, E>,
     z: &mut Complex,
@@ -621,7 +530,6 @@ fn mandelbrot_family_pre_modify_point<E: Exponentiator>(
     mandelbrot_family_pre_modify_point_inner(z, consts.modifiers);
 }
 
-#[cfg(feature = "all-fractals")]
 /// TODO: Someday, deduplicate this with `mandelbrot_family_pre_modify_point_inner_big`?
 #[inline]
 fn mandelbrot_family_pre_modify_point_inner(z: &mut Complex, params: AlgorithmModifiers) {
@@ -648,7 +556,6 @@ fn mandelbrot_family_pre_modify_point_inner(z: &mut Complex, params: AlgorithmMo
 /// Part of the high-precision perturbation-mode calculations on CPU.
 ///
 /// TODO: Someday, deduplicate this with `mandelbrot_family_pre_modify_point_inner`?
-#[cfg(feature = "all-fractals")]
 fn mandelbrot_family_pre_modify_point_inner_big(z: CBig, params: AlgorithmModifiers) -> CBig {
     use dashu::base::Abs;
     // TODO: Perturbation mode is not yet verified.
@@ -677,7 +584,6 @@ pub struct MandelbrotFamily {}
 
 impl<'a, E: Exponentiator> AlgorithmDetail<'a, E> for MandelbrotFamily {
     #[inline]
-    #[cfg(feature = "all-fractals")]
     fn pre_modify_point(consts: &RunningConstants<'a, E>, z_io: &mut Complex) {
         mandelbrot_family_pre_modify_point(consts, z_io);
     }
@@ -695,14 +601,12 @@ impl<'a, E: Exponentiator> AlgorithmDetail<'a, E> for MandelbrotFamily {
     }
 }
 
-#[cfg(feature = "perturbation-mode")]
 #[doc(hidden)]
 #[derive(Default, Copy, Clone, Debug)]
 pub struct MandelbrotPerturbed {}
-#[cfg(feature = "perturbation-mode")]
+
 impl<'a, E: Exponentiator> AlgorithmDetail<'a, E> for MandelbrotPerturbed {
     #[inline]
-    #[cfg(feature = "all-fractals")]
     fn pre_modify_point(consts: &RunningConstants<'a, E>, z_io: &mut Complex) {
         mandelbrot_family_pre_modify_point(consts, z_io);
     }
@@ -724,7 +628,6 @@ impl<'a, E: Exponentiator> AlgorithmDetail<'a, E> for MandelbrotPerturbed {
 
 #[inline]
 #[allow(unsafe_code)]
-#[cfg(feature = "perturbation-mode")]
 fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     consts: &RunningConstants<'_, E>,
     z_io: &mut Complex,
@@ -745,7 +648,6 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     dz_p = dz_p * (2.0 * vars.next_refpoint + dz_p) + consts.dc;
 
     // TODO: Non-2 exponents are not yet verified.
-    #[cfg(feature = "distance-estimate")]
     if vars.boundary == BoundaryClass::Indeterminate {
         vars.dz_dist = 2.0 * *z_io * vars.dz_dist + 1.0;
         if f32_is_infinite(vars.dz_dist.re) | f32_is_infinite(vars.dz_dist.im) {
@@ -824,7 +726,6 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
     use crate::BigComplexExt as _;
 
     points.clear();
-    #[cfg(feature = "all-fractals")]
     let modifiers = AlgorithmModifiers::from(algorithm);
     let threshold_sq = FBig::<RoundingMode::Zero>::try_from(ESCAPE_THRESHOLD_SQ).unwrap();
 
@@ -839,13 +740,10 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
     let mut z = CBig::ZERO;
     points.push(Vec2::ZERO);
     let mut iter = 0;
-    #[cfg(feature = "all-fractals")]
     let premod_active = modifiers.premod_does_anything();
-    #[cfg(feature = "all-fractals")]
     let iter_mod_active = modifiers.iter_does_anything();
 
     while (iter < max_iter) & (z.norm() < threshold_sq) {
-        #[cfg(feature = "all-fractals")]
         if premod_active {
             z = mandelbrot_family_pre_modify_point_inner_big(z, modifiers);
         }
@@ -854,7 +752,6 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
         // TODO: Implement powers other than 2 (requires support in BigComplex)
         z = z.sqr();
 
-        #[cfg(feature = "all-fractals")]
         if iter_mod_active {
             use dashu::base::Sign;
             // Algorithm difference here:
@@ -890,7 +787,6 @@ mod tests {
         util::Size,
         vec2,
     };
-    #[cfg(feature = "distance-estimate")]
     use crate::{data::BoundaryClass, make_bigcomplex};
 
     fn test_frag_consts() -> FragmentConstants {
@@ -929,7 +825,6 @@ mod tests {
     }
 
     #[test]
-    #[cfg(feature = "distance-estimate")]
     fn distance_estimator_boundary_classification() {
         let centre = vec2(-1.5, 0.0);
         let centre_big = make_bigcomplex!(centre.x, centre.y);
@@ -967,12 +862,9 @@ mod tests {
         assert!(!run_case(0));
         assert!(!run_case(15));
         assert!(!run_case(16));
-        // curveball: with -F perturbation-mode, case 17 is classified as Close; without, it's
+        // curveball: in perturbation-mode, case 17 is classified as Close; without, it's
         // NotClose.
-        #[cfg(feature = "perturbation-mode")]
         assert!(run_case(17));
-        #[cfg(not(feature = "perturbation-mode"))]
-        assert!(!run_case(17));
         assert!(run_case(18));
         assert!(run_case(19));
         assert!(run_case(20));

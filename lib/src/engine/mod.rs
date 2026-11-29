@@ -7,9 +7,7 @@ mod colour;
 pub(crate) mod entrypoints;
 pub(crate) mod fractal;
 pub use colour::colour_data;
-#[cfg(feature = "all-fractals")]
 pub use fractal::AlgorithmModifiers;
-#[cfg(feature = "perturbation-mode")]
 pub use fractal::MandelbrotPerturbed;
 #[cfg(not(spirv))]
 pub use fractal::mandelbrot_perturbed_compute_reference_iters;
