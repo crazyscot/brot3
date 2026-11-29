@@ -24,7 +24,7 @@ pub use float::FloatIsNear;
 pub(crate) use glam::{UVec2, Vec2, uvec2, vec2};
 pub use pixel_spacing::PixelSpacing;
 pub use point::PointResult;
-pub use push_constants::{FragmentConstants, Palette};
+pub use push_constants::{FragmentConstants, Palette, UIPalette};
 pub use push_exponent::PushExponent;
 pub use size::Size;
 pub use vec2::WgslVec2;

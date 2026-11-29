@@ -5,11 +5,11 @@ use std::{hint::black_box, sync::LazyLock};
 use brot3_lib::{
     BigComplexExt as _, CBig,
     data::{Algorithm, FragmentConstants, PointResult},
-    engine,
-    engine::{AlgorithmDetail as _, MandelbrotPerturbed, RunningConstants, RunningVariables},
+    engine::{self, AlgorithmDetail as _, MandelbrotPerturbed, RunningConstants, RunningVariables},
     maths::Power2,
     ui::UiState,
     util::Size,
+    wgsl::OverrideConstants,
 };
 use criterion::{BenchmarkId, Criterion, criterion_group, criterion_main};
 use easy_cast::{Cast as _, CastApprox as _, ConvApprox as _};
@@ -33,6 +33,7 @@ fn do_iterate(params: (Vec2, FragmentConstants)) -> PointResult {
     let (complex_offset, constants) = params;
     engine::render(
         &constants,
+        &OverrideConstants::default(),
         complex_offset,
         &[], // perturbation reference points
     )

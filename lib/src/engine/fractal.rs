@@ -10,7 +10,7 @@ const DEBUG_FRACTAL: bool = false;
 
 use dashu::base::Inverse;
 
-use crate::CBig;
+use crate::{CBig, wgsl::OverrideConstants};
 pub(crate) use crate::{ESCAPE_THRESHOLD_LOGLOG2, ESCAPE_THRESHOLD_SQ};
 
 #[clippy::format_args]
@@ -83,6 +83,7 @@ macro_rules! exponent_monomorph {
 #[must_use]
 pub fn render(
     constants: &FragmentConstants,
+    override_consts: &OverrideConstants,
     offset: Vec2,
     reference_points: &[Vec2],
 ) -> PointResult {
@@ -115,9 +116,9 @@ pub fn render(
     let mut result: PointResult;
 
     if constants.flags.contains(Flags::PERTURBATION_MODE) {
-        result = exponent_monomorph!(constants.exponent, run_fractal, MandelbrotPerturbed);
+        result = exponent_monomorph!(override_consts.exponent, run_fractal, MandelbrotPerturbed);
     } else {
-        result = exponent_monomorph!(constants.exponent, run_fractal, MandelbrotFamily);
+        result = exponent_monomorph!(override_consts.exponent, run_fractal, MandelbrotFamily);
     }
 
     if constants.flags.contains(Flags::ITERATION_CULL) & !result.inside() {
@@ -746,10 +747,11 @@ mod tests {
     use super::Flags;
     use crate::{
         Vec2,
-        data::{Algorithm, FragmentConstants, Palette, PushExponent},
+        data::{Algorithm, FragmentConstants, PushExponent, UIPalette},
         engine,
         util::Size,
         vec2,
+        wgsl::OverrideConstants,
     };
     use crate::{data::BoundaryClass, make_bigcomplex};
 
@@ -771,6 +773,7 @@ mod tests {
         eprintln!("{:#?}", test_frag_consts());
         let result = engine::render(
             &test_frag_consts(),
+            &OverrideConstants::default(),
             point - test_frag_consts().viewport_translate,
             &[Vec2::ZERO; 0],
         );
@@ -784,7 +787,12 @@ mod tests {
         let mut consts = test_frag_consts();
         *consts.algorithm = Algorithm::Variant;
         // Variant has a debug_assert! consistency check
-        let result = engine::render(&consts, point - consts.viewport_translate, &[Vec2::ZERO; 0]);
+        let result = engine::render(
+            &consts,
+            &OverrideConstants::default(),
+            point - consts.viewport_translate,
+            &[Vec2::ZERO; 0],
+        );
         eprintln!("{result:?}");
     }
 
@@ -818,7 +826,7 @@ mod tests {
                 zoom = consts.viewport_zoom,
                 y = offset.y,
             );
-            let result = super::render(&consts, offset, &ref_points);
+            let result = super::render(&consts, &OverrideConstants::default(), offset, &ref_points);
             println!("{result:?}");
             (*result.boundary == BoundaryClass::Close)
                 | (*result.boundary == BoundaryClass::VeryClose)

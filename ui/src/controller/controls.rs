@@ -2,7 +2,7 @@
 // (c) 2025 Ross Younger
 
 use brot3_lib::data::{
-    Algorithm, ColourStyle, Colourer, Modifier, NumericType, Palette, PushExponent,
+    Algorithm, ColourStyle, Colourer, Modifier, NumericType, PushExponent, UIPalette,
 };
 use easy_cast::{Cast as _, CastTo as _, Nearest};
 use easy_shader_runner::egui;
@@ -147,7 +147,7 @@ impl super::Controller {
                         macro_rules! palette_slider {
                             ($($id:ident), * ) => {
                                 $(
-                                    if ui.add(egui::Slider::new(&mut self.state.palette.$id, Palette::MINIMA.$id ..= Palette::MAXIMA.$id))
+                                    if ui.add(egui::Slider::new(&mut self.state.palette.$id, UIPalette::MINIMA.$id ..= UIPalette::MAXIMA.$id))
                                         .changed()
                                     {
                                         self.reiterate = true;

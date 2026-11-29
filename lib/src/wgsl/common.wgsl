@@ -17,7 +17,8 @@ struct VertexOutput {
 
 var<immediate> constants: FragmentConstants;
 // Additional constants treated as pipeline overrides
-override POWER: u32 = 2u;
+override POWER_I: u32 = 2u;
+override POWER_F: f32 = 2.0;
 override COLOURER: u32 = Colourer_Neon2;
 
 @group(0) @binding(0)

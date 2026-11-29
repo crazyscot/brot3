@@ -17,7 +17,8 @@ fn compute_shader_test() -> Result<(), Box<dyn std::error::Error>> {
         viewport_size: render_size.into(),
         ..Default::default()
     };
-    let state = UiState::try_from(&consts).unwrap();
+    let ovc = brot3_lib::wgsl::OverrideConstants::default();
+    let state = UiState::reconstitute(&consts, &ovc).unwrap();
     let shader_constants = brot3_lib::wgsl::ShaderConstants::from(&state);
     let mut controller =
         ComputeController::new(render_size, n_passes, (&state).into(), &shader_constants)?;

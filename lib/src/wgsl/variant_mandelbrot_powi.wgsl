@@ -11,7 +11,6 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let pixel_spacing = 1.0 / max(1.0, constants.viewport_zoom * max(1.0, size.y));
     let complex_offset = (coord - 0.5 * size) * pixel_spacing;
     let c = complex_offset + constants.viewport_translate;
-    let POWER_ = u32(POWER);
 
     var z = vec2<f32>(0.0, 0.0);
     var iter: u32 = 0u;
@@ -19,7 +18,7 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     var norm_sqr: f32;
 
     // This block applies to pow=2 & standard Mandelbrot only
-    if (POWER_ == 2) {
+    if (POWER_I == 2) {
         // SHORT CUT: Points within the cardioid or period-2 bulb.
         let cr14 = c.x - 0.25;
         let im2 = c.y * c.y;
@@ -31,7 +30,7 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     }
 
     loop {
-        z = c_powi(z, POWER_) + c;
+        z = c_powi(z, POWER_I) + c;
         iter = iter + 1u;
         norm_sqr = dot(z, z);
         if (iter >= max_iter) | (norm_sqr > ESCAPE_THRESHOLD_SQ) {
@@ -58,10 +57,10 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     // by the logarithm of a power law,
     // z.norm().log() === z.norm_sqr().log() * 0.5
     var log_term = log2(log2(norm_sqr) * 0.5);
-    if (POWER_ <= 20) {
-        log_term /= LOG2_LUT[POWER_];
+    if (POWER_I <= 20) {
+        log_term /= LOG2_LUT[POWER_I];
     } else {
-        log_term /= log2(f32(POWER_));
+        log_term /= log2(f32(POWER_I));
     }
 
     let iter_fraction = 1.0 + ESCAPE_THRESHOLD_LOGLOG2 - log_term;

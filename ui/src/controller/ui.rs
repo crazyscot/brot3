@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use brot3_idl::WgslEnum;
 use brot3_lib::{
     BigComplexExt,
-    data::{Algorithm, NumericType, Palette, PushExponent},
+    data::{Algorithm, NumericType, PushExponent, UIPalette},
     engine,
 };
 use easy_cast::{Cast as _, CastApprox as _, CastTo as _, Nearest};
@@ -197,7 +197,7 @@ impl super::Controller {
             ($($id:ident), *) => {
                 $(
                     if movement.$id != 0. {
-                        self.state.palette.$id = (self.state.palette.$id + factor32 * movement.$id).clamp(Palette::MINIMA.$id, Palette::MAXIMA.$id);
+                        self.state.palette.$id = (self.state.palette.$id + factor32 * movement.$id).clamp(UIPalette::MINIMA.$id, UIPalette::MAXIMA.$id);
                         movement.$id = 0.;
                     }
                 )*

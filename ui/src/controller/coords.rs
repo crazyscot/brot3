@@ -4,6 +4,7 @@
 use brot3_lib::{
     BigComplexExt as _, dynfmt,
     engine::{DEFAULT_FRACTAL_PLANE_SIZE, NOMINAL_WINDOW_SIZE},
+    wgsl::OverrideConstants,
 };
 use easy_cast::CastApprox as _;
 use easy_shader_runner::{ControllerTrait, egui};
@@ -171,7 +172,9 @@ impl super::Controller {
     pub(crate) fn update_inspector(&mut self) {
         self.inspector.stale = false;
         let consts = self.fragment_constants(false);
+        let override_consts = OverrideConstants::from(&self.state);
         let offset = (&self.inspector.position - &self.state.viewport_translate).as_vec2();
-        self.inspector.data = brot3_lib::engine::render(&consts, offset, &self.perturbation.points);
+        self.inspector.data =
+            brot3_lib::engine::render(&consts, &override_consts, offset, &self.perturbation.points);
     }
 }

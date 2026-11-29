@@ -28,7 +28,7 @@ pub use bignum::BigComplexExt;
 pub use dashu_cmplx::CBig;
 pub use dashu_float::FBig;
 
-use crate::data::FragmentConstants;
+use crate::{data::FragmentConstants, wgsl::OverrideConstants};
 
 /// Complex type used throughout shader
 pub type Complex = abels_complex::Complex<f32>;
@@ -43,16 +43,22 @@ const ESCAPE_THRESHOLD_LOGLOG2: f32 = 1.732_020_9; // ESCAPE_THRESHOLD.log2().lo
 
 /// SPIRV `fragment` entrypoint.
 /// This does the iteration and rendering work.
-pub fn main_fs(
+pub fn render(
     frag_coord: Vec4,
 
-    #[cfg(not(feature = "emulate_constants"))] constants: &FragmentConstants,
-    #[cfg(feature = "emulate_constants")] constants: &FragmentConstants,
+    constants: &FragmentConstants,
+    override_consts: &OverrideConstants,
 
     perturbation_reference_points: &[Vec2],
     output: &mut Vec4,
 ) {
-    engine::entrypoints::main_fs(frag_coord, constants, perturbation_reference_points, output);
+    engine::entrypoints::main_fs(
+        frag_coord,
+        constants,
+        override_consts,
+        perturbation_reference_points,
+        output,
+    );
 }
 
 /// Number of threads per workgroup for the compute shader

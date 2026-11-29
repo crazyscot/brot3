@@ -8,9 +8,7 @@ use bytemuck::NoUninit;
 use const_default::ConstDefault;
 use my_wgsl::WgslCompatible;
 
-use crate::{
-    Algorithm, ColourStyle, Colourer, Modifier, PushExponent, Size, WgslEnum, WgslFlags, WgslVec2,
-};
+use crate::{Algorithm, ColourStyle, Colourer, Modifier, Size, WgslEnum, WgslFlags, WgslVec2};
 
 #[derive(Copy, Clone, Debug, WgslCompatible)]
 // We used to only derive NoUninit on non-spirv, because Vec2 is not marked as NoUninit on spirv builds.
@@ -21,20 +19,18 @@ use crate::{
 #[allow(missing_docs)]
 pub struct FragmentConstants {
     // Caution! Larger structs must be correctly aligned, hence the seemingly random ordering.
-    pub exponent: PushExponent, // 96 bits
-    pub flags: WgslFlags,       // u32
-
+    pub palette: Palette, // 128 bits
     /// window pixel size
     pub viewport_size: Size, // 64 bits
     /// size of pixel cache grid we've allocated
     pub buffer_size: Size, // 64 bits
     pub inspector_point_pixel_address: WgslVec2, // 64 bits
-    pub viewport_translate: WgslVec2,            // 64 bits
+    pub viewport_translate: WgslVec2, // 64 bits
 
+    pub flags: WgslFlags, // u32
     pub viewport_zoom: f32,
     pub algorithm: WgslEnum<Algorithm>, // u32
     pub max_iter: u32,
-    pub palette: Palette, // u32
 }
 
 // compile time assertion: confirm that push constants will fit into the size that e-s-r requests
@@ -59,7 +55,6 @@ impl Default for FragmentConstants {
             buffer_size: Size::new(0, 0),
             max_iter: Self::DEFAULT_MAX_ITER,
             algorithm: Algorithm::default().into(),
-            exponent: PushExponent::default(),
             palette: Palette::default(),
             inspector_point_pixel_address: WgslVec2::default(),
         }
@@ -78,9 +73,8 @@ impl FragmentConstants {
     Copy, Clone, Debug, NoUninit, PartialEq, WgslCompatible, serde::Serialize, serde::Deserialize,
 )]
 #[repr(C)]
-/// Colouring palette selection and parameters
+/// The subset of Palette we keep in push constants
 pub struct Palette {
-    pub colourer: WgslEnum<Colourer>,
     pub colour_style: WgslEnum<ColourStyle>,
     pub brightness_style: WgslEnum<Modifier>,
     pub gradient: f32,
@@ -88,7 +82,6 @@ pub struct Palette {
 }
 impl ConstDefault for Palette {
     const DEFAULT: Self = Self {
-        colourer: WgslEnum(Colourer::Neon2),
         colour_style: WgslEnum(ColourStyle::DEFAULT),
         brightness_style: WgslEnum(Modifier::DEFAULT),
         // N.B. Each colourer is at liberty to scale gradient & offset as may be reasonable.
@@ -101,16 +94,48 @@ impl Default for Palette {
         Self::DEFAULT
     }
 }
-
 impl Palette {
-    pub const MAXIMA: Palette = Palette {
+    #[must_use]
+    pub fn with_brightness(mut self, style: Modifier) -> Self {
+        self.brightness_style = style.into();
+        self
+    }
+}
+
+#[derive(Copy, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+/// Colouring palette selection and parameters used by the UI
+pub struct UIPalette {
+    pub colourer: WgslEnum<Colourer>,
+    pub colour_style: WgslEnum<ColourStyle>,
+    pub brightness_style: WgslEnum<Modifier>,
+    pub gradient: f32,
+    pub offset: f32,
+}
+impl ConstDefault for UIPalette {
+    const DEFAULT: Self = Self {
+        colourer: WgslEnum(Colourer::Neon2),
+        colour_style: WgslEnum(ColourStyle::DEFAULT),
+        brightness_style: WgslEnum(Modifier::DEFAULT),
+        // N.B. Each colourer is at liberty to scale gradient & offset as may be reasonable.
+        gradient: 1.,
+        offset: 0.,
+    };
+}
+impl Default for UIPalette {
+    fn default() -> Self {
+        Self::DEFAULT
+    }
+}
+
+impl UIPalette {
+    pub const MAXIMA: UIPalette = UIPalette {
         colourer: WgslEnum(Colourer::DEFAULT),
         colour_style: WgslEnum(ColourStyle::DEFAULT),
         brightness_style: WgslEnum(Modifier::DEFAULT),
         gradient: 10.,
         offset: 10.,
     };
-    pub const MINIMA: Palette = Palette {
+    pub const MINIMA: UIPalette = UIPalette {
         colourer: WgslEnum(Colourer::DEFAULT),
         colour_style: WgslEnum(ColourStyle::DEFAULT),
         brightness_style: WgslEnum(Modifier::DEFAULT),
@@ -129,11 +154,32 @@ impl Palette {
         self.colour_style = style.into();
         self
     }
-
     #[must_use]
     pub fn with_brightness(mut self, style: Modifier) -> Self {
         self.brightness_style = style.into();
         self
+    }
+
+    #[must_use]
+    pub fn reconstitute(palette: Palette, colourer: Colourer) -> Self {
+        Self {
+            colourer: colourer.into(),
+            colour_style: palette.colour_style,
+            brightness_style: palette.brightness_style,
+            gradient: palette.gradient,
+            offset: palette.offset,
+        }
+    }
+}
+
+impl From<UIPalette> for Palette {
+    fn from(other: UIPalette) -> Self {
+        Self {
+            colour_style: other.colour_style,
+            brightness_style: other.brightness_style,
+            gradient: other.gradient,
+            offset: other.offset,
+        }
     }
 }
 
@@ -143,7 +189,7 @@ mod tests {
 
     use float_eq::assert_float_eq;
 
-    use crate::{ColourStyle, Flags, Palette, WgslEnum};
+    use crate::{ColourStyle, Flags, UIPalette, WgslEnum};
 
     #[test]
     fn flags_if() {
@@ -170,7 +216,7 @@ mod tests {
 
     #[test]
     fn construct_palette() {
-        let p = Palette::default().with_style(ColourStyle::Discrete);
+        let p = UIPalette::default().with_style(ColourStyle::Discrete);
         assert_eq!(p.colour_style, WgslEnum(ColourStyle::Discrete));
     }
 }

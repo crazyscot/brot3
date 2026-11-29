@@ -4,9 +4,10 @@
 
 use std::{hint::black_box, sync::LazyLock};
 
+use brot3_idl::{NumericType, PushExponent};
 use brot3_lib::{
     BigComplexExt as _, CBig, Complex,
-    data::{Algorithm, Colourer, FragmentConstants, PointResult, PushExponent},
+    data::{Algorithm, Colourer, FragmentConstants, PointResult},
     engine::{
         self, AlgorithmDetail as _, MandelbrotFamily, MandelbrotPerturbed, RunningConstants,
         RunningVariables,
@@ -14,6 +15,7 @@ use brot3_lib::{
     maths::{Exponentiator, Power2, Power3, Power4, Power5, Power6, RealPower},
     ui::UiState,
     util::Size,
+    wgsl::OverrideConstants,
 };
 use easy_cast::{Cast as _, CastApprox as _, ConvApprox as _};
 use glam::{Vec2, vec2};
@@ -74,6 +76,7 @@ fn render_point(params: (Vec2, FragmentConstants)) {
     let (complex_offset, constants) = params;
     let render_data = engine::render(
         &constants,
+        &OverrideConstants::default(),
         complex_offset,
         &[], // perturbation reference points
     );
@@ -168,10 +171,10 @@ library_benchmark_group!(
 
 // ..........................................................
 
-fn col(colourer: Colourer) -> FragmentConstants {
-    let mut consts = *CONSTS_M2_DEFAULT;
-    *consts.palette.colourer = colourer;
-    consts
+fn col(colourer: Colourer) -> (FragmentConstants, OverrideConstants) {
+    let consts = *CONSTS_M2_DEFAULT;
+    let override_consts = OverrideConstants::default().with_colourer(colourer);
+    (consts, override_consts)
 }
 
 static COLOUR_DATA: LazyLock<PointResult> = LazyLock::new(|| {
@@ -191,8 +194,15 @@ static COLOUR_DATA: LazyLock<PointResult> = LazyLock::new(|| {
 #[bench::blackfade(col(Colourer::BlackFade), &COLOUR_DATA)]
 #[bench::whitefade(col(Colourer::WhiteFade), &COLOUR_DATA)]
 #[bench::mandy(col(Colourer::Mandy), &COLOUR_DATA)]
-fn colour_pt(consts: FragmentConstants, data: &PointResult) {
-    let colour = engine::colour_data(black_box(*data), black_box(&consts));
+fn colour_pt(
+    (consts, override_consts): (FragmentConstants, OverrideConstants),
+    data: &PointResult,
+) {
+    let colour = engine::colour_data(
+        black_box(*data),
+        black_box(&consts),
+        black_box(&override_consts),
+    );
     let _ = black_box(colour);
 }
 
@@ -250,15 +260,20 @@ library_benchmark_group!(
 
 // ..........................................................
 
-fn frame_consts(power: i32) -> FragmentConstants {
-    FragmentConstants {
-        exponent: PushExponent {
-            int: power,
-            ..Default::default()
-        },
+fn frame_consts(power: i32) -> (FragmentConstants, OverrideConstants) {
+    let consts = FragmentConstants {
         viewport_size: Size::new(100, 100),
         ..*CONSTS_M2_DEFAULT
-    }
+    };
+    let ovc = OverrideConstants {
+        exponent: PushExponent {
+            typ: NumericType::Integer.into(),
+            int: power,
+            real: 0.0,
+        },
+        ..Default::default()
+    };
+    (consts, ovc)
 }
 
 #[library_benchmark]
@@ -267,10 +282,10 @@ fn frame_consts(power: i32) -> FragmentConstants {
 #[bench::p6(frame_consts(6))]
 #[bench::p7(frame_consts(7))]
 #[bench::p8(frame_consts(8))]
-fn whole_frame(consts: FragmentConstants) {
+fn whole_frame((consts, ovc): (FragmentConstants, OverrideConstants)) {
     // let _ = black_box(imo2_bithack(black_box(i)));
 
-    let _ = black_box(brot3_lib::util::render_frame(&consts, &[], false));
+    let _ = black_box(brot3_lib::util::render_frame(&consts, &ovc, &[], false));
 }
 
 library_benchmark_group!(name = frame, benchmarks = [whole_frame]);

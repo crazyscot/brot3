@@ -10,6 +10,7 @@ use crate::{
     engine,
     util::{GridRefMut, PackedRgba8, RgbVec},
     vec2,
+    wgsl::OverrideConstants,
 };
 
 /// SPIRV `fragment` entrypoint.
@@ -17,6 +18,7 @@ use crate::{
 pub(crate) fn main_fs(
     frag_coord: Vec4,
     constants: &FragmentConstants,
+    override_consts: &OverrideConstants,
     perturbation_reference_points: &[Vec2],
     output: &mut Vec4,
 ) {
@@ -31,9 +33,14 @@ pub(crate) fn main_fs(
     // convert pixel coordinates to complex units such that (0,0) is at the centre of the viewport
     let complex_offset = (coord - 0.5 * size) * pixel_spacing;
 
-    let render_data = engine::render(constants, complex_offset, perturbation_reference_points);
+    let render_data = engine::render(
+        constants,
+        override_consts,
+        complex_offset,
+        perturbation_reference_points,
+    );
 
-    let colour = engine::colour_data(render_data, constants);
+    let colour = engine::colour_data(render_data, constants, override_consts);
 
     // Draw the inspector marker
     let dist = engine::new_york_distance(constants.inspector_point_pixel_address.into(), coord);
@@ -67,6 +74,7 @@ mod tests {
         engine::new_york_distance,
         util::Size,
         uvec2, uvec3, vec2, vec3, vec4,
+        wgsl::OverrideConstants,
     };
 
     const TEST_GRID_SIZE: UVec2 = uvec2(2560, 1440);
@@ -78,10 +86,7 @@ mod tests {
             viewport_size: Size::new(1024, 1024),
             buffer_size: TEST_GRID_SIZE.into(),
             max_iter: 10,
-            palette: Palette {
-                colourer: Colourer::Neon2.into(),
-                ..Default::default()
-            },
+            palette: Palette::default(),
             ..Default::default()
         }
     }
@@ -111,7 +116,13 @@ mod tests {
                 inspector_point_pixel_address: Vec2::from(*point).into(),
                 ..test_frag_consts()
             };
-            crate::main_fs(vec4(0., 0., 0., 0.), &inspector, empty.as_mut(), &mut res);
+            crate::render(
+                vec4(0., 0., 0., 0.),
+                &inspector,
+                &OverrideConstants::default(),
+                empty.as_mut(),
+                &mut res,
+            );
             let expected = Vec3::from(*expect_rgb).extend(1.0);
             assert!(
                 res.abs_diff_eq(expected, 0.000_000_1),

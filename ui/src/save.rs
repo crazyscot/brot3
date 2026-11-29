@@ -12,7 +12,7 @@ use brot3_lib::{
     data::{Flags, FragmentConstants, RenderMode},
     ui::{Error as LibError, UiState},
     util::render_frame,
-    wgsl::ShaderConstants,
+    wgsl::{OverrideConstants, ShaderConstants},
 };
 use easy_cast::CastApprox;
 use glam::{Vec2, uvec2};
@@ -56,6 +56,7 @@ pub(crate) fn do_save_image(
     let mut constants = FragmentConstants::from(state);
     constants.flags.set(Flags::NEEDS_REITERATE, true);
     constants.buffer_size = uvec2(0, 0).into();
+    let override_consts = OverrideConstants::from(state);
     log::debug!(
         "Saving image to {} with constants: {constants:?}",
         path.display()
@@ -68,7 +69,7 @@ pub(crate) fn do_save_image(
         RenderMode::Cpu | RenderMode::CpuParallel => {
             let parallel = matches!(mode, RenderMode::CpuParallel);
             let render = Instant::now();
-            let pixels = render_frame(&constants, perturbation_points, parallel);
+            let pixels = render_frame(&constants, &override_consts, perturbation_points, parallel);
             log::debug!("CPU render took {:?}", render.elapsed());
             write_png(path, state, &pixels, compression)?;
         }

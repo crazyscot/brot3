@@ -10,11 +10,9 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let max_iter = max(1u, constants.max_iter);
     var norm_sqr: f32;
 
-    let power_f: f32 = select(constants.exponent.real, f32(constants.exponent.int), constants.exponent.typ == NumericType_Integer);
-
     loop {
         // TODO: Efficient int powers? Shader variant for real?
-        z = c_powf(z, power_f) + c;
+        z = c_powf(z, POWER_F) + c;
 
         iter = iter + 1u;
         norm_sqr = dot(z, z);
@@ -43,7 +41,7 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     // z.norm().log() === z.norm_sqr().log() * 0.5
     var log_term = log2(log2(norm_sqr) * 0.5);
     // TODO: Shader variant for real?
-    log_term /= log2(power_f); // at power==2.0, this is a no-op
+    log_term /= log2(POWER_F); // at power==2.0, this is a no-op
 
     let iter_fraction = 1.0 + ESCAPE_THRESHOLD_LOGLOG2 - log_term;
 

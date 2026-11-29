@@ -5,7 +5,7 @@ use std::{path::PathBuf, str::FromStr};
 
 use brot3_lib::{
     BigComplexExt, CBig,
-    data::{Algorithm, ColourStyle, Colourer, Modifier, Palette, PushExponent, RenderMode},
+    data::{Algorithm, ColourStyle, Colourer, Modifier, PushExponent, RenderMode, UIPalette},
     engine::DEFAULT_FRACTAL_PLANE_SIZE,
     ui::UiState,
     util::Size,
@@ -225,7 +225,7 @@ impl From<&Args> for UiState {
     fn from(args: &Args) -> Self {
         UiState {
             algorithm: args.fractal,
-            palette: Palette::default()
+            palette: UIPalette::default()
                 .with_colourer(args.colourer)
                 .with_style(args.colour_style)
                 .with_brightness(args.brightness_style),

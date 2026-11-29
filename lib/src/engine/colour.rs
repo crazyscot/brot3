@@ -22,20 +22,25 @@ use crate::{
     data::{BoundaryClass, Colourer, FragmentConstants, Modifier, PointResult},
     util::RgbVec,
     vec3,
+    wgsl::OverrideConstants,
 };
 const ONE: Vec3 = Vec3::ONE;
 const ZERO: Vec3 = Vec3::ZERO;
 
 #[must_use]
 /// Computes the colour of a point based on the provided colouring algorithm and parameters.
-pub fn colour_data(data: PointResult, constants: &FragmentConstants) -> RgbVec {
+pub fn colour_data(
+    data: PointResult,
+    constants: &FragmentConstants,
+    override_consts: &OverrideConstants,
+) -> RgbVec {
     // Early short-cutting is good on CPU but bad on SPIR-V?
     if data.inside() {
         return RgbVec::BLACK;
     }
 
     let iters = Iterations(data.iters(*constants.palette.colour_style));
-    let mut rgb: RgbVec = colour_main(constants, iters, *constants.palette.colourer);
+    let mut rgb: RgbVec = colour_main(constants, iters, override_consts.colourer);
     deprintln!("interim rgb: {rgb:?}");
 
     let mut factor = factor_for(*constants.palette.brightness_style, &data);
@@ -220,7 +225,7 @@ fn powered_cos(
 #[cfg_attr(coverage_nightly, coverage(off))]
 #[allow(unused_imports)]
 mod tests {
-    use brot3_idl::PixelSpacing as _;
+    use brot3_idl::{Palette, PixelSpacing as _, PushExponent};
     use const_default::ConstDefault;
     use float_eq::float_eq;
     use strum::IntoEnumIterator;
@@ -228,8 +233,9 @@ mod tests {
     use super::{PointResult, RgbVec};
     use crate::{
         Vec2, Vec3,
-        data::{Algorithm, Colourer, FragmentConstants, Modifier, Palette},
+        data::{Algorithm, Colourer, FragmentConstants, Modifier, UIPalette},
         uvec2, vec2, vec3,
+        wgsl::OverrideConstants,
     };
 
     macro_rules! assert_rgbvec_near {
@@ -276,9 +282,10 @@ mod tests {
         for (colourer, iters, iters_fraction, expected) in cases {
             let consts = FragmentConstants {
                 max_iter: 100_000,
-                palette: Palette::default().with_colourer(colourer),
+                palette: Palette::default(),
                 ..Default::default()
             };
+            let override_consts = OverrideConstants::default().with_colourer(colourer);
             let data = PointResult::new(
                 iters,
                 iters_fraction,
@@ -287,7 +294,7 @@ mod tests {
                 crate::data::BoundaryClass::Indeterminate,
             );
             let expected = RgbVec::from(expected);
-            let result = super::colour_data(data, &consts);
+            let result = super::colour_data(data, &consts, &override_consts);
             println!("{colourer}: expected={expected} output={result}");
             assert_rgbvec_near!(result, expected);
         }
@@ -300,11 +307,12 @@ mod tests {
                 continue;
             }
             let consts = FragmentConstants {
-                palette: Palette::default().with_colourer(c),
+                palette: Palette::default(),
                 ..Default::default()
             };
+            let override_consts = OverrideConstants::default().with_colourer(c);
             let data = PointResult::DEFAULT;
-            let result = super::colour_data(data, &consts);
+            let result = super::colour_data(data, &consts, &override_consts);
             assert_eq!(result, RgbVec::BLACK, "case {c}");
         }
     }
@@ -359,20 +367,27 @@ mod tests {
     fn filaments() {
         let mut consts = FragmentConstants {
             max_iter: 200,
-            palette: Palette::default()
-                .with_colourer(Colourer::None)
-                .with_brightness(Modifier::Filaments),
+            palette: Palette::default().with_brightness(Modifier::Filaments),
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
         assert_eq!(*consts.algorithm, Algorithm::Mandelbrot);
+        let override_consts = OverrideConstants {
+            exponent: PushExponent::default(),
+            colourer: Colourer::None,
+        };
 
         consts.viewport_zoom = 0.83;
         let pt = vec2(-0.707_752, -0.353_065_3);
-        let data = crate::engine::render(&consts, pt - consts.viewport_translate, &[Vec2::ZERO; 0]);
+        let data = crate::engine::render(
+            &consts,
+            &override_consts,
+            pt - consts.viewport_translate,
+            &[Vec2::ZERO; 0],
+        );
         eprintln!("data: {data:?}");
         data.assert_no_subnormals();
-        let result = super::colour_data(data, &consts);
+        let result = super::colour_data(data, &consts, &override_consts);
         eprintln!("result: {result:?}");
         assert_eq!(result, RgbVec(Vec3::splat(0.1)),);
     }
@@ -381,21 +396,28 @@ mod tests {
     fn filaments2() {
         let mut consts = FragmentConstants {
             max_iter: 200,
-            palette: Palette::default()
-                .with_colourer(Colourer::None)
-                .with_brightness(Modifier::Filaments),
+            palette: Palette::default().with_brightness(Modifier::Filaments),
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
         assert_eq!(*consts.algorithm, Algorithm::Mandelbrot);
+        let override_consts = OverrideConstants {
+            exponent: PushExponent::default(),
+            colourer: Colourer::None,
+        };
 
         // Origin (0,0), zoom 30 => the viewport is filled by the cardioid
         consts.viewport_zoom = 30.0;
         let pt = Vec2::splat(0.1);
-        let data = crate::engine::render(&consts, pt - consts.viewport_translate, &[Vec2::ZERO; 0]);
+        let data = crate::engine::render(
+            &consts,
+            &override_consts,
+            pt - consts.viewport_translate,
+            &[Vec2::ZERO; 0],
+        );
         eprintln!("data: {data:?}");
         data.assert_no_subnormals();
-        let result = super::colour_data(data, &consts);
+        let result = super::colour_data(data, &consts, &override_consts);
         eprintln!("result: {result:?}");
         assert_eq!(result, RgbVec(Vec3::ZERO));
     }
@@ -404,20 +426,27 @@ mod tests {
     fn filaments3() {
         let mut consts = FragmentConstants {
             max_iter: 200,
-            palette: Palette::default()
-                .with_colourer(Colourer::None)
-                .with_brightness(Modifier::Filaments),
+            palette: Palette::default().with_brightness(Modifier::Filaments),
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
         assert_eq!(*consts.algorithm, Algorithm::Mandelbrot);
+        let override_consts = OverrideConstants {
+            exponent: PushExponent::default(),
+            colourer: Colourer::None,
+        };
 
         consts.viewport_zoom = 4.0;
         let pt = vec2(-0.8789, -0.23563);
-        let data = crate::engine::render(&consts, pt - consts.viewport_translate, &[Vec2::ZERO; 0]);
+        let data = crate::engine::render(
+            &consts,
+            &override_consts,
+            pt - consts.viewport_translate,
+            &[Vec2::ZERO; 0],
+        );
         eprintln!("data: {data:?}");
         data.assert_no_subnormals();
-        let result = super::colour_data(data, &consts);
+        let result = super::colour_data(data, &consts, &override_consts);
         eprintln!("result: {result:?}");
         assert_eq!(result, RgbVec(Vec3::splat(0.1)));
     }
@@ -426,19 +455,26 @@ mod tests {
     fn radius() {
         let mut consts = FragmentConstants {
             max_iter: 200,
-            palette: Palette::default()
-                .with_colourer(Colourer::None)
-                .with_brightness(Modifier::FinalRadius),
+            palette: Palette::default().with_brightness(Modifier::FinalRadius),
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
         assert_eq!(*consts.algorithm, Algorithm::Mandelbrot);
+        let override_consts = OverrideConstants {
+            exponent: PushExponent::default(),
+            colourer: Colourer::None,
+        };
 
         consts.viewport_zoom = 1.29;
         let pt = vec2(0.17388, 0.80085);
-        let data = crate::engine::render(&consts, pt - consts.viewport_translate, &[Vec2::ZERO; 0]);
+        let data = crate::engine::render(
+            &consts,
+            &override_consts,
+            pt - consts.viewport_translate,
+            &[Vec2::ZERO; 0],
+        );
         eprintln!("data: {data:?}");
-        let result = super::colour_data(data, &consts);
+        let result = super::colour_data(data, &consts, &override_consts);
         eprintln!("result: {result:?}");
         assert_eq!(result, Vec3::splat(0.325_493_5).into());
     }

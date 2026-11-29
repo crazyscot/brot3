@@ -1,9 +1,10 @@
 #![allow(missing_docs, clippy::float_cmp)]
 
 use brot3_lib::{
-    data::{Algorithm, Colourer, FragmentConstants, Modifier, Palette, PushExponent},
+    data::{Algorithm, Colourer, FragmentConstants, Modifier, PushExponent, UIPalette},
     make_bigcomplex,
     ui::{UiState, ViewportZoom},
+    wgsl::OverrideConstants,
 };
 use glam::uvec2;
 
@@ -13,7 +14,7 @@ fn test_ui_state() -> UiState {
         viewport_zoom: ViewportZoom::from(2.5_f32),
         algorithm: Algorithm::Mandelbrot,
         max_iter: 256,
-        palette: Palette::default(),
+        palette: UIPalette::default(),
         exponent: PushExponent::default(),
         iteration_cull: false,
         viewport_size: uvec2(800, 600),
@@ -45,10 +46,10 @@ fn palette_colourer_variants() {
         let mut state = test_ui_state();
         *state.palette.colourer = colourer;
 
-        let consts = FragmentConstants::from(&state);
+        let consts = OverrideConstants::from(&state);
 
         assert_eq!(
-            *consts.palette.colourer, colourer,
+            consts.colourer, colourer,
             "Colourer {colourer:?} should be preserved",
         );
     }

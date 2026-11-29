@@ -1,7 +1,7 @@
 #![allow(missing_docs, clippy::float_cmp)]
 
 use brot3_lib::{
-    data::{Algorithm, Flags, FragmentConstants, Palette, PushExponent},
+    data::{Algorithm, Flags, FragmentConstants, PushExponent, UIPalette},
     make_bigcomplex,
     ui::{UiState, ViewportZoom},
 };
@@ -13,7 +13,7 @@ fn test_ui_state() -> UiState {
         viewport_zoom: ViewportZoom::from(2.5_f32),
         algorithm: Algorithm::Mandelbrot,
         max_iter: 256,
-        palette: Palette::default(),
+        palette: UIPalette::default(),
         exponent: PushExponent::default(),
         iteration_cull: false,
         viewport_size: uvec2(800, 600),

@@ -4,7 +4,7 @@
 use easy_cast::CastApprox;
 use rayon::prelude::*;
 
-use crate::{FragmentConstants, Vec2, Vec4, vec4};
+use crate::{FragmentConstants, Vec2, Vec4, vec4, wgsl::OverrideConstants};
 
 const RENDER_BYTES_PER_PIXEL: usize = 4; // RGBA8
 
@@ -14,6 +14,7 @@ const RENDER_BYTES_PER_PIXEL: usize = 4; // RGBA8
 /// in the saved image.
 pub fn render_frame(
     constants: &FragmentConstants,
+    override_consts: &OverrideConstants,
     perturbation_points: &[Vec2],
     parallel: bool,
 ) -> Vec<u8> {
@@ -31,11 +32,23 @@ pub fn render_frame(
             .enumerate()
             .for_each(|(chunk_idx, chunk)| {
                 let start_pixel = chunk_idx * chunk_pixels;
-                render_chunk(start_pixel, chunk, constants, perturbation_points);
+                render_chunk(
+                    start_pixel,
+                    chunk,
+                    constants,
+                    override_consts,
+                    perturbation_points,
+                );
             });
     } else {
         // no point in iterating over chunks if we're not running in parallel
-        render_chunk(0, &mut pixels, constants, perturbation_points);
+        render_chunk(
+            0,
+            &mut pixels,
+            constants,
+            override_consts,
+            perturbation_points,
+        );
     }
     pixels
 }
@@ -55,6 +68,7 @@ pub fn render_chunk(
     start_pixel: usize,
     pixel_data: &mut [u8],
     constants: &FragmentConstants,
+    override_consts: &OverrideConstants,
     perturbation_points: &[Vec2],
 ) {
     let width = constants.viewport_size.width as usize;
@@ -65,7 +79,13 @@ pub fn render_chunk(
         let mut pixel = Vec4::default();
 
         let frag_coord = vec4(x.cast_approx(), y.cast_approx(), 0.0, 0.0);
-        crate::main_fs(frag_coord, constants, perturbation_points, &mut pixel);
+        crate::render(
+            frag_coord,
+            constants,
+            override_consts,
+            perturbation_points,
+            &mut pixel,
+        );
         // TODO: Is it still necessary to catch panics here? It would be less expensive to trap on
         // the chunk level, or even the entire render.
         let bytes = (pixel * 255.0).as_u8vec4().to_array();
@@ -101,7 +121,13 @@ mod tests {
         let consts = test_frag_consts();
         let mut pixel_data = vec![0u8; 4 * RENDER_BYTES_PER_PIXEL]; // 4 pixels * 4 bytes per pixel
 
-        render_chunk(0, &mut pixel_data, &consts, &[]);
+        render_chunk(
+            0,
+            &mut pixel_data,
+            &consts,
+            &OverrideConstants::default(),
+            &[],
+        );
 
         // Check that data was written
         assert_ne!(pixel_data, vec![0u8; 4 * RENDER_BYTES_PER_PIXEL]);
@@ -123,8 +149,20 @@ mod tests {
         let mut pixel_data_at_0 = vec![0u8; 4 * RENDER_BYTES_PER_PIXEL];
         let mut pixel_data_at_1 = vec![0u8; 4 * RENDER_BYTES_PER_PIXEL];
 
-        render_chunk(0, &mut pixel_data_at_0, &consts, &[]);
-        render_chunk(1, &mut pixel_data_at_1, &consts, &[]);
+        render_chunk(
+            0,
+            &mut pixel_data_at_0,
+            &consts,
+            &OverrideConstants::default(),
+            &[],
+        );
+        render_chunk(
+            1,
+            &mut pixel_data_at_1,
+            &consts,
+            &OverrideConstants::default(),
+            &[],
+        );
 
         // The two rendered chunks should be different (different fractal points)
         // (unless by chance they happen to be the same, but very unlikely)
@@ -133,7 +171,7 @@ mod tests {
     #[test]
     fn render_frame_serial_produces_valid_output() {
         let consts = test_frag_consts();
-        let pixels = render_frame(&consts, &[], false);
+        let pixels = render_frame(&consts, &OverrideConstants::default(), &[], false);
 
         // 2x2 = 4 pixels, 4 bytes each
         assert_eq!(pixels.len(), 4 * RENDER_BYTES_PER_PIXEL);
@@ -143,7 +181,7 @@ mod tests {
     #[test]
     fn render_frame_parallel_produces_valid_output() {
         let consts = test_frag_consts();
-        let pixels = render_frame(&consts, &[], true);
+        let pixels = render_frame(&consts, &OverrideConstants::default(), &[], true);
 
         // 2x2 = 4 pixels, 4 bytes each
         assert_eq!(pixels.len(), 4 * RENDER_BYTES_PER_PIXEL);
@@ -153,8 +191,8 @@ mod tests {
     #[test]
     fn render_frame_serial_and_parallel_produce_same_result() {
         let consts = test_frag_consts();
-        let pixels_serial = render_frame(&consts, &[], false);
-        let pixels_parallel = render_frame(&consts, &[], true);
+        let pixels_serial = render_frame(&consts, &OverrideConstants::default(), &[], false);
+        let pixels_parallel = render_frame(&consts, &OverrideConstants::default(), &[], true);
 
         // Both should have the same dimensions
         assert_eq!(pixels_serial.len(), pixels_parallel.len());
@@ -164,7 +202,7 @@ mod tests {
     fn render_frame_larger_image() {
         let mut consts = test_frag_consts();
         consts.viewport_size = Size::new(10, 8);
-        let pixels = render_frame(&consts, &[], false);
+        let pixels = render_frame(&consts, &OverrideConstants::default(), &[], false);
 
         // 10x8 = 80 pixels, 4 bytes each
         assert_eq!(pixels.len(), 80 * RENDER_BYTES_PER_PIXEL);

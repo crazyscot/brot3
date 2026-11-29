@@ -3,9 +3,10 @@
 use std::fs;
 
 use brot3_lib::{
-    data::{Algorithm, Palette, PushExponent},
+    data::{Algorithm, PushExponent, UIPalette},
     make_bigcomplex,
     ui::{UiState, ViewportZoom},
+    wgsl::OverrideConstants,
 };
 use glam::uvec2;
 
@@ -15,7 +16,7 @@ fn test_ui_state() -> UiState {
         viewport_zoom: ViewportZoom::from(2.5_f32),
         algorithm: Algorithm::Mandelbrot,
         max_iter: 256,
-        palette: Palette::default(),
+        palette: UIPalette::default(),
         exponent: PushExponent::default(),
         iteration_cull: false,
         viewport_size: uvec2(800, 600),
@@ -60,7 +61,8 @@ fn state_from_constants_to_constants_roundtrip() {
 
     let original_state = test_ui_state();
     let consts = FragmentConstants::from(&original_state);
-    let roundtrip_state = UiState::try_from(&consts).expect("conversion failed");
+    let ovc = OverrideConstants::from(&original_state);
+    let roundtrip_state = UiState::reconstitute(&consts, &ovc).expect("conversion failed");
 
     // Fields that should survive the conversion exactly:
     assert_eq!(original_state.algorithm, roundtrip_state.algorithm);

@@ -9,9 +9,10 @@ use serde::{Deserialize, Serialize};
 use super::{Error as LibError, ViewportZoom};
 use crate::{
     BigComplexExt as _, CBig, UVec2,
-    data::{Algorithm, Flags, FragmentConstants, Modifier, Palette, PushExponent},
+    data::{Algorithm, Flags, FragmentConstants, Modifier, PushExponent, UIPalette},
     engine::NOMINAL_WINDOW_SIZE,
     util::Size,
+    wgsl::OverrideConstants,
 };
 
 #[derive(Clone, Debug, derive_more::PartialEq, Serialize, Deserialize)]
@@ -30,7 +31,7 @@ pub struct UiState {
     /// The maximum number of iterations to compute
     pub max_iter: u32,
     /// The palette to use
-    pub palette: Palette,
+    pub palette: UIPalette,
     /// The exponent for the fractal
     ///
     /// *N.B. This field is serialised as [`crate::ui::Exponent`] !*
@@ -51,7 +52,7 @@ impl Default for UiState {
             viewport_zoom: FragmentConstants::DEFAULT_ZOOM.into(),
             algorithm: Algorithm::Mandelbrot,
             max_iter: FragmentConstants::DEFAULT_MAX_ITER,
-            palette: Palette::default(),
+            palette: UIPalette::default(),
             exponent: PushExponent::default(),
             iteration_cull: false,
             viewport_size: NOMINAL_WINDOW_SIZE,
@@ -74,8 +75,7 @@ impl From<&UiState> for FragmentConstants {
             buffer_size: Size::ZERO,
             algorithm: state.algorithm.into(),
             max_iter: state.max_iter,
-            exponent: state.exponent,
-            palette: state.palette,
+            palette: state.palette.into(),
             inspector_point_pixel_address: WgslVec2::default(),
         }
     }
@@ -87,10 +87,16 @@ impl From<&UiState> for Colourer {
     }
 }
 
-impl TryFrom<&FragmentConstants> for UiState {
-    type Error = LibError;
-
-    fn try_from(consts: &FragmentConstants) -> Result<Self, LibError> {
+impl UiState {
+    /// Recreate a `UiState` from the given fragment and override constants.
+    ///
+    /// # Errors
+    ///
+    /// Returns a `LibError` if the conversion from fragment constants to `UiState` fails.
+    pub fn reconstitute(
+        consts: &FragmentConstants,
+        override_consts: &OverrideConstants,
+    ) -> Result<Self, LibError> {
         let xy = consts.viewport_translate;
         Ok(Self {
             viewport_translate: CBig::try_new(xy.x, xy.y)
@@ -98,15 +104,13 @@ impl TryFrom<&FragmentConstants> for UiState {
             viewport_zoom: consts.viewport_zoom.into(),
             algorithm: *consts.algorithm,
             max_iter: consts.max_iter,
-            palette: consts.palette,
-            exponent: consts.exponent,
+            palette: UIPalette::reconstitute(consts.palette, override_consts.colourer),
+            exponent: override_consts.exponent,
             iteration_cull: consts.flags.contains(Flags::ITERATION_CULL),
             viewport_size: consts.viewport_size.into(),
         })
     }
-}
 
-impl UiState {
     /// Replaces this struct with the other, except for the unserialised fields (which are
     /// preserved).
     pub fn merge(&mut self, other: Self) {
@@ -261,7 +265,7 @@ mod serde_tests {
             viewport_zoom: ViewportZoom::from(2.0_f32),
             algorithm: Algorithm::Mandelbrot,
             max_iter: 1000,
-            palette: Palette::default(),
+            palette: UIPalette::default(),
             exponent: PushExponent::default(),
             iteration_cull: true,
             viewport_size: NOMINAL_WINDOW_SIZE,
@@ -377,7 +381,7 @@ mod serde_tests {
     fn palette_serialization() {
         // Test palette struct serialization with various field values
         let mut state = create_test_state();
-        let mut palette = Palette::default();
+        let mut palette = UIPalette::default();
 
         // Test with default values
         state.palette = palette;
@@ -569,7 +573,7 @@ mod conversion_tests {
             viewport_zoom: ViewportZoom::from(2.5_f32),
             algorithm: Algorithm::Mandelbrot,
             max_iter: 256,
-            palette: Palette::default(),
+            palette: UIPalette::default(),
             exponent: PushExponent::default(),
             iteration_cull: false,
             viewport_size: uvec2(800, 600),
@@ -587,15 +591,15 @@ mod conversion_tests {
     }
 
     #[test]
-    fn uistate_from_fragment_constants() {
+    fn uistate_reconstitute() {
         let consts = test_frag_consts();
-        let state = UiState::try_from(&consts).expect("conversion failed");
+        let ovc = OverrideConstants::default();
+        let state = UiState::reconstitute(&consts, &ovc).expect("conversion failed");
 
         assert_eq!(state.viewport_zoom, consts.viewport_zoom.into());
         assert_eq!(state.algorithm, *consts.algorithm);
         assert_eq!(state.max_iter, consts.max_iter);
-        assert_eq!(state.palette, consts.palette);
-        assert_eq!(state.exponent, consts.exponent);
+        assert_eq!(*state.palette.colourer, ovc.colourer);
         assert!(!state.iteration_cull);
         assert_eq!(state.viewport_size, consts.viewport_size.into());
     }
@@ -604,7 +608,8 @@ mod conversion_tests {
     fn uistate_from_fragment_constants_with_iteration_cull() {
         let mut consts = test_frag_consts();
         consts.flags.set(Flags::ITERATION_CULL, true);
-        let state = UiState::try_from(&consts).expect("conversion failed");
+        let ovc = OverrideConstants::default();
+        let state = UiState::reconstitute(&consts, &ovc).expect("conversion failed");
 
         assert!(state.iteration_cull);
     }
@@ -618,8 +623,6 @@ mod conversion_tests {
         assert_eq!(consts.viewport_zoom, state.viewport_zoom.0 as f32);
         assert_eq!(*consts.algorithm, state.algorithm);
         assert_eq!(consts.max_iter, state.max_iter);
-        assert_eq!(consts.palette, state.palette);
-        assert_eq!(consts.exponent, state.exponent);
         assert!(!consts.flags.contains(Flags::ITERATION_CULL));
     }
 
@@ -635,9 +638,9 @@ mod conversion_tests {
     #[test]
     fn fragment_constants_from_uistate_with_distance_estimate_flag() {
         let mut state = test_ui_state();
-        let palette = Palette {
+        let palette = UIPalette {
             brightness_style: Modifier::Filaments.into(),
-            ..Palette::default()
+            ..UIPalette::default()
         };
         state.palette = palette;
         let consts = FragmentConstants::from(&state);

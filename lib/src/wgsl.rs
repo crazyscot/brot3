@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use brot3_idl::Colourer;
+use brot3_idl::{Colourer, PushExponent};
 use log::debug;
 
 use crate::ui::{ShaderKey, ShaderVariant, UiState};
@@ -75,7 +75,8 @@ pub struct ShaderConstants {
 
 #[allow(missing_docs)]
 impl ShaderConstants {
-    pub const POWER: &'static str = "POWER";
+    pub const POWER_I: &'static str = "POWER_I";
+    pub const POWER_F: &'static str = "POWER_F";
     pub const COLOURER: &'static str = "COLOURER";
 
     #[must_use]
@@ -85,15 +86,50 @@ impl ShaderConstants {
 
     pub fn update(&mut self, from: &UiState) {
         self.constants[0].1 = f32::from(from.exponent).into();
-        self.constants[1].1 = from.palette.colourer.into();
+        self.constants[1].1 = f32::from(from.exponent).into();
+        self.constants[2].1 = from.palette.colourer.into();
     }
+}
+
+/// Constants which are passed in to the shader as overrides (see [`ShaderConstants`]).
+///
+/// These used to be part of [`crate::FragmentConstants`] but still need to be passed
+/// in to the hostside fractal engine.
+#[derive(Debug, Clone, PartialEq, Copy)]
+pub struct OverrideConstants {
+    /// The exponent used in the fractal calculation.
+    pub exponent: PushExponent,
+    /// The colourer used for rendering.
+    pub colourer: Colourer,
 }
 
 impl Default for ShaderConstants {
     fn default() -> Self {
         Self {
-            constants: vec![(Self::POWER, 2.0), (Self::COLOURER, Colourer::Neon2.into())],
+            constants: vec![
+                (Self::POWER_I, 2.0),
+                (Self::POWER_F, 2.0),
+                (Self::COLOURER, Colourer::Neon2.into()),
+            ],
         }
+    }
+}
+
+impl Default for OverrideConstants {
+    fn default() -> Self {
+        Self {
+            exponent: PushExponent::default(),
+            colourer: Colourer::Neon2,
+        }
+    }
+}
+
+impl OverrideConstants {
+    #[allow(missing_docs)]
+    #[must_use]
+    pub fn with_colourer(mut self, colourer: Colourer) -> Self {
+        self.colourer = colourer;
+        self
     }
 }
 
@@ -102,6 +138,15 @@ impl From<&UiState> for ShaderConstants {
         let mut constants = ShaderConstants::default();
         constants.update(state);
         constants
+    }
+}
+
+impl From<&UiState> for OverrideConstants {
+    fn from(state: &UiState) -> Self {
+        Self {
+            exponent: state.exponent,
+            colourer: *state.palette.colourer,
+        }
     }
 }
 
