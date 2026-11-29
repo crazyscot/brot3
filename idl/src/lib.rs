@@ -10,7 +10,7 @@ mod push_constants;
 mod push_exponent;
 mod size;
 mod vec2;
-mod wgsl;
+mod wgsl_defs;
 
 pub use easy_cast;
 pub use enums::{
@@ -28,4 +28,4 @@ pub use push_constants::{FragmentConstants, Palette};
 pub use push_exponent::PushExponent;
 pub use size::Size;
 pub use vec2::WgslVec2;
-pub use wgsl::ALL as ALL_WGSL;
+pub use wgsl_defs::ALL as ALL_WGSL;
