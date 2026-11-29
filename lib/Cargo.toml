@@ -31,7 +31,6 @@ emulate_constants = []
 
 [dependencies]
 brot3-idl = { workspace = true }
-cfg-if.workspace = true
 const-default = { workspace = true }
 derive_more = { workspace = true, default-features = false, features = ["display", "eq"] }
 document-features = { workspace = true }
@@ -67,13 +66,5 @@ gungraun = { workspace = true }
 pretty_assertions = { workspace = true }
 strum = { workspace = true }
 
-[build-dependencies]
-cfg_aliases = { workspace = true }
-
 [lints]
 workspace = true
-
-[package.metadata.cargo-machete]
-ignored = [
-  "cfg_aliases", # false positive
-]
