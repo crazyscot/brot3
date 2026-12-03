@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use brot3_idl::{Colourer, PushExponent};
+use brot3_idl::{ColourStyle, Colourer, PushExponent};
 use log::debug;
 
 use crate::ui::{ShaderKey, ShaderVariant, UiState};
@@ -78,6 +78,7 @@ impl ShaderConstants {
     pub const POWER_I: &'static str = "POWER_I";
     pub const POWER_F: &'static str = "POWER_F";
     pub const COLOURER: &'static str = "COLOURER";
+    pub const SMOOTH_COLOURING: &'static str = "SMOOTH_COLOURING";
 
     #[must_use]
     pub fn borrowed(&self) -> Cow<'_, [ShaderConst]> {
@@ -88,6 +89,9 @@ impl ShaderConstants {
         self.constants[0].1 = f32::from(from.exponent).into();
         self.constants[1].1 = f32::from(from.exponent).into();
         self.constants[2].1 = from.palette.colourer.into();
+        self.constants[3].1 = f64::from(u32::from(
+            *from.palette.colour_style == ColourStyle::Continuous,
+        ));
     }
 }
 
@@ -101,6 +105,8 @@ pub struct OverrideConstants {
     pub exponent: PushExponent,
     /// The colourer used for rendering.
     pub colourer: Colourer,
+    /// Whether to use smooth colouring for the fractal render
+    pub smooth_colouring: bool,
 }
 
 impl Default for ShaderConstants {
@@ -110,6 +116,7 @@ impl Default for ShaderConstants {
                 (Self::POWER_I, 2.0),
                 (Self::POWER_F, 2.0),
                 (Self::COLOURER, Colourer::Neon2.into()),
+                (Self::SMOOTH_COLOURING, u32::from(true).into()),
             ],
         }
     }
@@ -120,6 +127,7 @@ impl Default for OverrideConstants {
         Self {
             exponent: PushExponent::default(),
             colourer: Colourer::Neon2,
+            smooth_colouring: true,
         }
     }
 }
@@ -146,6 +154,7 @@ impl From<&UiState> for OverrideConstants {
         Self {
             exponent: state.exponent,
             colourer: *state.palette.colourer,
+            smooth_colouring: *state.palette.colour_style == ColourStyle::Continuous,
         }
     }
 }

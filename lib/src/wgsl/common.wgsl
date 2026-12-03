@@ -20,6 +20,7 @@ var<immediate> constants: FragmentConstants;
 override POWER_I: u32 = 2u;
 override POWER_F: f32 = 2.0;
 override COLOURER: u32 = Colourer_Neon2;
+override SMOOTH_COLOURING: bool = true;
 
 @group(0) @binding(0)
 var<storage, read> reference_points: array<vec2<f32>>;

@@ -1,7 +1,6 @@
 
 fn colour_pixel(data: PointResult) -> vec3<f32> {
-    let iters = f32(data.iters) + data.iters_fraction;
-    //return colour_impl(data, iters); // Provided by colour fragment
+    let iters = select(f32(data.iters), f32(data.iters) + data.iters_fraction, SMOOTH_COLOURING);
     switch COLOURER {
         case Colourer_BlackFade: {
             return simple_cos(log(max(iters-3.0, 1.0)), vec3<f32>(1.0, 2.0, 3.0), vec3<f32>(0.0), -0.5);

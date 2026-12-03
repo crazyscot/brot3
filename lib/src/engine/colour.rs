@@ -375,6 +375,7 @@ mod tests {
         let override_consts = OverrideConstants {
             exponent: PushExponent::default(),
             colourer: Colourer::None,
+            smooth_colouring: true,
         };
 
         consts.viewport_zoom = 0.83;
@@ -404,6 +405,7 @@ mod tests {
         let override_consts = OverrideConstants {
             exponent: PushExponent::default(),
             colourer: Colourer::None,
+            smooth_colouring: true,
         };
 
         // Origin (0,0), zoom 30 => the viewport is filled by the cardioid
@@ -434,6 +436,7 @@ mod tests {
         let override_consts = OverrideConstants {
             exponent: PushExponent::default(),
             colourer: Colourer::None,
+            smooth_colouring: true,
         };
 
         consts.viewport_zoom = 4.0;
@@ -463,6 +466,7 @@ mod tests {
         let override_consts = OverrideConstants {
             exponent: PushExponent::default(),
             colourer: Colourer::None,
+            smooth_colouring: true,
         };
 
         consts.viewport_zoom = 1.29;
