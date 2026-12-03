@@ -151,7 +151,7 @@ impl From<&UiState> for OverrideConstants {
     fn from(state: &UiState) -> Self {
         Self {
             exponent: state.exponent,
-            colourer: *state.palette.colourer,
+            colourer: state.palette.colourer,
             smooth_colouring: state.palette.smooth_colour,
         }
     }

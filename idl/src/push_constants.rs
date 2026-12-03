@@ -133,8 +133,8 @@ where
 #[derive(Copy, Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 /// Colouring palette selection and parameters used by the UI
 pub struct UIPalette {
-    pub colourer: WgslEnum<Colourer>,
-    pub brightness_style: WgslEnum<Modifier>,
+    pub colourer: Colourer,
+    pub brightness_style: Modifier,
     pub gradient: f32,
     pub offset: f32,
     #[serde(
@@ -145,9 +145,9 @@ pub struct UIPalette {
 }
 impl ConstDefault for UIPalette {
     const DEFAULT: Self = Self {
-        colourer: WgslEnum(Colourer::Neon2),
+        colourer: Colourer::DEFAULT,
         smooth_colour: true,
-        brightness_style: WgslEnum(Modifier::DEFAULT),
+        brightness_style: Modifier::DEFAULT,
         // N.B. Each colourer is at liberty to scale gradient & offset as may be reasonable.
         gradient: 1.,
         offset: 0.,
@@ -161,23 +161,23 @@ impl Default for UIPalette {
 
 impl UIPalette {
     pub const MAXIMA: UIPalette = UIPalette {
-        colourer: WgslEnum(Colourer::DEFAULT),
+        colourer: Colourer::DEFAULT,
         smooth_colour: true,
-        brightness_style: WgslEnum(Modifier::DEFAULT),
+        brightness_style: Modifier::DEFAULT,
         gradient: 10.,
         offset: 10.,
     };
     pub const MINIMA: UIPalette = UIPalette {
-        colourer: WgslEnum(Colourer::DEFAULT),
+        colourer: Colourer::DEFAULT,
         smooth_colour: true,
-        brightness_style: WgslEnum(Modifier::DEFAULT),
+        brightness_style: Modifier::DEFAULT,
         gradient: 0.1,
         offset: -10.0,
     };
 
     #[must_use]
     pub fn with_colourer(mut self, colourer: Colourer) -> Self {
-        self.colourer = colourer.into();
+        self.colourer = colourer;
         self
     }
 
@@ -188,16 +188,16 @@ impl UIPalette {
     }
     #[must_use]
     pub fn with_brightness(mut self, style: Modifier) -> Self {
-        self.brightness_style = style.into();
+        self.brightness_style = style;
         self
     }
 
     #[must_use]
     pub fn reconstitute(palette: Palette, colourer: Colourer, smooth_colour: bool) -> Self {
         Self {
-            colourer: colourer.into(),
+            colourer,
             smooth_colour,
-            brightness_style: palette.brightness_style,
+            brightness_style: *palette.brightness_style,
             gradient: palette.gradient,
             offset: palette.offset,
         }
@@ -207,7 +207,7 @@ impl UIPalette {
 impl From<UIPalette> for Palette {
     fn from(other: UIPalette) -> Self {
         Self {
-            brightness_style: other.brightness_style,
+            brightness_style: WgslEnum(other.brightness_style),
             gradient: other.gradient,
             offset: other.offset,
         }

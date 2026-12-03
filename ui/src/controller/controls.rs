@@ -100,7 +100,7 @@ impl super::Controller {
 
                 let palette_before = self.state.palette.colourer;
                 egui::ComboBox::from_label("Palette")
-                    .selected_text(format!("{:?}", *self.state.palette.colourer))
+                    .selected_text(format!("{:?}", self.state.palette.colourer))
                     .show_ui(ui, |ui| {
                         for it in Colourer::iter() {
                             let label: &'static str = it.into();
@@ -120,7 +120,7 @@ impl super::Controller {
                             self.inspector.stale = true;
                         }
                         egui::ComboBox::from_label("Brightness Style")
-                            .selected_text(format!("{:?}", *self.state.palette.brightness_style))
+                            .selected_text(format!("{:?}", self.state.palette.brightness_style))
                             .show_ui(ui, |ui| {
                                 for it in Modifier::iter() {
                                     let label: &'static str = it.into();

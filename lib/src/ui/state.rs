@@ -62,7 +62,7 @@ impl Default for UiState {
 
 impl From<&UiState> for FragmentConstants {
     fn from(state: &UiState) -> Self {
-        let dist_est_required = *state.palette.brightness_style == Modifier::Filaments;
+        let dist_est_required = state.palette.brightness_style == Modifier::Filaments;
         Self {
             // caution; this flags value is overridden by Controller::fragment_constants() if we've
             // come that way
@@ -84,7 +84,7 @@ impl From<&UiState> for FragmentConstants {
 
 impl From<&UiState> for Colourer {
     fn from(state: &UiState) -> Self {
-        *state.palette.colourer
+        state.palette.colourer
     }
 }
 
@@ -604,7 +604,7 @@ mod conversion_tests {
         assert_eq!(state.viewport_zoom, consts.viewport_zoom.into());
         assert_eq!(state.algorithm, *consts.algorithm);
         assert_eq!(state.max_iter, consts.max_iter);
-        assert_eq!(*state.palette.colourer, ovc.colourer);
+        assert_eq!(state.palette.colourer, ovc.colourer);
         assert!(!state.iteration_cull);
         assert_eq!(state.viewport_size, consts.viewport_size.into());
     }
