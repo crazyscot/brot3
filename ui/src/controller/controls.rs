@@ -1,9 +1,7 @@
 //! Controls window
 // (c) 2025 Ross Younger
 
-use brot3_lib::data::{
-    Algorithm, ColourStyle, Colourer, Modifier, NumericType, PushExponent, UIPalette,
-};
+use brot3_lib::data::{Algorithm, Colourer, Modifier, NumericType, PushExponent, UIPalette};
 use easy_cast::{Cast as _, CastTo as _, Nearest};
 use easy_shader_runner::egui;
 use strum::{EnumMessage as _, IntoEnumIterator as _};
@@ -117,19 +115,10 @@ impl super::Controller {
                 egui::CollapsingHeader::new("Palette controls")
                     .id_salt("palette-detail")
                     .show(ui, |ui| {
-                        egui::ComboBox::from_label("Colour Style")
-                            .selected_text(format!("{:?}", *self.state.palette.colour_style))
-                            .show_ui(ui, |ui| {
-                                for it in ColourStyle::iter() {
-                                    let label: &'static str = it.into();
-                                    if ui.selectable_value(&mut self.state.palette.colour_style, it.into(), label)
-                                        .on_hover_text(it.get_documentation().unwrap_or_default())
-                                        .clicked() {
-                                            self.reiterate = true;
-                                            self.inspector.stale = true;
-                                        }
-                                }
-                            });
+                        if ui.checkbox(&mut self.state.palette.smooth_colour, egui::RichText::new("Smooth colouring")).clicked() {
+                            self.reiterate = true;
+                            self.inspector.stale = true;
+                        }
                         egui::ComboBox::from_label("Brightness Style")
                             .selected_text(format!("{:?}", *self.state.palette.brightness_style))
                             .show_ui(ui, |ui| {

@@ -154,7 +154,6 @@ fn fragment_constants_wgsl_definition_matches_contract() {
         &module,
         "Palette",
         &[
-            ("colour_style", ExpectedType::U32),
             ("brightness_style", ExpectedType::U32),
             ("gradient", ExpectedType::F32),
             ("offset", ExpectedType::F32),
@@ -164,7 +163,6 @@ fn fragment_constants_wgsl_definition_matches_contract() {
         &module,
         "FragmentConstants",
         &[
-            ("palette", ExpectedType::NamedStruct("Palette")),
             ("viewport_size", ExpectedType::NamedStruct("Size")),
             ("buffer_size", ExpectedType::NamedStruct("Size")),
             ("inspector_point_pixel_address", ExpectedType::F32x2),
@@ -173,6 +171,8 @@ fn fragment_constants_wgsl_definition_matches_contract() {
             ("viewport_zoom", ExpectedType::F32),
             ("algorithm", ExpectedType::U32),
             ("max_iter", ExpectedType::U32),
+            ("palette", ExpectedType::NamedStruct("Palette")),
+            ("padding", ExpectedType::U32),
         ],
     );
 }

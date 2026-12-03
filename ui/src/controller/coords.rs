@@ -129,7 +129,7 @@ impl super::Controller {
             } else {
                 // We only need to report in standard precision for iterations
                 ui.monospace(dynfmt!(
-                    self.inspector.data.iters(*self.state.palette.colour_style),
+                    self.inspector.data.iters(self.state.palette.smooth_colour),
                     6
                 ));
             }

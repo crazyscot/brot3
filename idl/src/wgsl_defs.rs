@@ -26,7 +26,6 @@ macro_rules! wgsl_enums {
             $s;
             Algorithm,
             BoundaryClass,
-            ColourStyle,
             Colourer,
             Modifier,
             NumericType,
@@ -71,7 +70,6 @@ mod tests {
         assert!(super::ALL.contains("struct PushExponent"));
         assert!(super::ALL.contains("Algorithm_Mandelbrot"));
         assert!(super::ALL.contains("BoundaryClass_VeryClose"));
-        assert!(super::ALL.contains("ColourStyle_Continuous"));
         assert!(super::ALL.contains("Colourer_Mandy"));
         assert!(super::ALL.contains("Modifier_Filaments"));
         assert!(super::ALL.contains("NumericType_Integer"));

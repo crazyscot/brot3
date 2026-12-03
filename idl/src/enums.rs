@@ -299,17 +299,6 @@ enumdef!(
 );
 
 enumdef!(
-    /// Colouring style
-    pub ColourStyle
-    /// A smooth gradient that computes a fractional escape count, based on the double logarithm of the escape time.
-    ///
-    /// See <http://linas.org/art-gallery/escape/escape.html>
-    Continuous = 0,
-    /// Each point is coloured according to the number of iterations before escape, rounded down.
-    Discrete = 1
-);
-
-enumdef!(
     /// Style modifier for brightness and saturation
     pub Modifier
     /// No modification

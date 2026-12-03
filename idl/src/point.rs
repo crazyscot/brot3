@@ -6,7 +6,7 @@ use bytemuck::NoUninit;
 use my_wgsl::WgslCompatible;
 use num_traits::AsPrimitive;
 
-use super::{BoundaryClass, ColourStyle};
+use super::BoundaryClass;
 use crate::WgslEnum;
 
 /// Raw data from a fractal invocation
@@ -57,16 +57,13 @@ impl PointResult {
     // ACCESSORS ////////////////////////////////////////////////////////////
     /// Iterations
     #[must_use]
-    pub fn iters(&self, style: ColourStyle) -> f32 {
+    pub fn iters(&self, smooth: bool) -> f32 {
         // Cast with precision loss is OK here. The actual number is limited to MAX_MAX_ITER
         // (100,000), which is exactly representable in f32. The only issue that crops up is
         // our current use of `u32::MAX` to represent "infinity" for points inside the set.
         let whole = self.iters_whole().as_();
         let fractional = whole + self.iters_fraction();
-        match style {
-            ColourStyle::Discrete => whole,
-            ColourStyle::Continuous => fractional,
-        }
+        if smooth { fractional } else { whole }
     }
 
     /// Whole part of iterations

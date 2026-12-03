@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use brot3_idl::{ColourStyle, Colourer, PushExponent};
+use brot3_idl::{Colourer, PushExponent};
 use log::debug;
 
 use crate::ui::{ShaderKey, ShaderVariant, UiState};
@@ -89,9 +89,7 @@ impl ShaderConstants {
         self.constants[0].1 = f32::from(from.exponent).into();
         self.constants[1].1 = f32::from(from.exponent).into();
         self.constants[2].1 = from.palette.colourer.into();
-        self.constants[3].1 = f64::from(u32::from(
-            *from.palette.colour_style == ColourStyle::Continuous,
-        ));
+        self.constants[3].1 = f64::from(u32::from(from.palette.smooth_colour));
     }
 }
 
@@ -154,7 +152,7 @@ impl From<&UiState> for OverrideConstants {
         Self {
             exponent: state.exponent,
             colourer: *state.palette.colourer,
-            smooth_colouring: *state.palette.colour_style == ColourStyle::Continuous,
+            smooth_colouring: state.palette.smooth_colour,
         }
     }
 }

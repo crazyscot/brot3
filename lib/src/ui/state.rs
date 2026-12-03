@@ -77,6 +77,7 @@ impl From<&UiState> for FragmentConstants {
             max_iter: state.max_iter,
             palette: state.palette.into(),
             inspector_point_pixel_address: WgslVec2::default(),
+            padding: 0,
         }
     }
 }
@@ -104,7 +105,11 @@ impl UiState {
             viewport_zoom: consts.viewport_zoom.into(),
             algorithm: *consts.algorithm,
             max_iter: consts.max_iter,
-            palette: UIPalette::reconstitute(consts.palette, override_consts.colourer),
+            palette: UIPalette::reconstitute(
+                consts.palette,
+                override_consts.colourer,
+                override_consts.smooth_colouring,
+            ),
             exponent: override_consts.exponent,
             iteration_cull: consts.flags.contains(Flags::ITERATION_CULL),
             viewport_size: consts.viewport_size.into(),
@@ -765,5 +770,21 @@ mod conversion_tests {
             matches!(result.unwrap_err(), LibError::UnsupportedVersion(999)),
             "should be UnsupportedVersion(999)"
         );
+    }
+    #[test]
+    fn deser_discrete_compat() {
+        let json = r#"
+        {"version":1,"state":{"viewport_translate":{"re":["-1",0],"im":["0",0]},"viewport_zoom":0.25,"algorithm":"Mandelbrot","max_iter":250,"palette":{"colourer":"Neon2","colour_style":"Discrete","brightness_style":"Standard","gradient":1.0,"offset":0.0},"exponent":{"integer":3},"iteration_cull":false}}
+        "#;
+        let loaded: UiStateSaveFile = serde_json::from_str(json).expect("deserialization failed");
+        assert!(!loaded.state.palette.smooth_colour);
+    }
+    #[test]
+    fn deser_smooth_compat() {
+        let json = r#"
+        {"version":1,"state":{"viewport_translate":{"re":["-1",0],"im":["0",0]},"viewport_zoom":0.25,"algorithm":"Mandelbrot","max_iter":250,"palette":{"colourer":"Neon2","colour_style":"Continuous","brightness_style":"Standard","gradient":1.0,"offset":0.0},"exponent":{"integer":3},"iteration_cull":false}}
+        "#;
+        let loaded: UiStateSaveFile = serde_json::from_str(json).expect("deserialization failed");
+        assert!(loaded.state.palette.smooth_colour);
     }
 }

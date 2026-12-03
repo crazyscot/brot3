@@ -39,7 +39,7 @@ pub fn colour_data(
         return RgbVec::BLACK;
     }
 
-    let iters = Iterations(data.iters(*constants.palette.colour_style));
+    let iters = Iterations(data.iters(override_consts.smooth_colouring));
     let mut rgb: RgbVec = colour_main(constants, iters, override_consts.colourer);
     deprintln!("interim rgb: {rgb:?}");
 

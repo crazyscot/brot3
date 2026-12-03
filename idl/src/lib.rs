@@ -14,8 +14,7 @@ mod wgsl_defs;
 
 pub use easy_cast;
 pub use enums::{
-    Algorithm, BoundaryClass, ColourStyle, Colourer, EnumCycle, Modifier, NumericType, RenderMode,
-    WgslEnum,
+    Algorithm, BoundaryClass, Colourer, EnumCycle, Modifier, NumericType, RenderMode, WgslEnum,
 };
 pub use exponent::Exponent;
 pub use flags::{Flags, WgslFlags};
