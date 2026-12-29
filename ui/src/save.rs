@@ -15,7 +15,7 @@ use brot3_lib::{
     wgsl::{OverrideConstants, ShaderConstants},
 };
 use easy_cast::CastApprox;
-use glam::{Vec2, uvec2};
+use glam::Vec2;
 use thiserror::Error;
 
 use crate::compute::ComputeController;
@@ -55,7 +55,6 @@ pub(crate) fn do_save_image(
 ) -> Result<(), LoadSaveError> {
     let mut constants = FragmentConstants::from(state);
     constants.flags.set(Flags::NEEDS_REITERATE, true);
-    constants.buffer_size = uvec2(0, 0).into();
     let override_consts = OverrideConstants::from(state);
     log::debug!(
         "Saving image to {} with constants: {constants:?}",

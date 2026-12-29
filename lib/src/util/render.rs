@@ -110,7 +110,6 @@ mod tests {
         FragmentConstants {
             viewport_zoom: 0.3,
             viewport_size: Size::new(2, 2),
-            buffer_size: Size::new(2, 2),
             max_iter: 10,
             ..Default::default()
         }

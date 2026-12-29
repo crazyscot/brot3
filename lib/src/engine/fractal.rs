@@ -764,7 +764,6 @@ mod tests {
             flags: Flags::NEEDS_REITERATE.into(),
             viewport_zoom: 0.3,
             viewport_size: Size::new(1, 1),
-            buffer_size: Size::new(1, 1),
             max_iter: 10,
             ..Default::default()
         }
@@ -812,7 +811,6 @@ mod tests {
             viewport_translate: centre.into(),
             viewport_zoom: 1.0,
             viewport_size: Size::new(1000, 1000),
-            buffer_size: Size::new(1, 1),
             max_iter: 1000,
             ..Default::default()
         };

@@ -200,7 +200,6 @@ impl Controller {
             | Flags::flag_if(self.state.iteration_cull, Flags::ITERATION_CULL);
         FragmentConstants {
             flags: flags.into(),
-            buffer_size: self.cache_size.into(),
             inspector_point_pixel_address: self
                 .complex_point_to_pixel(&self.inspector.position)
                 .as_vec2()

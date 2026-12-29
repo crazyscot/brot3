@@ -11,7 +11,6 @@ use crate::{
     BigComplexExt as _, CBig, UVec2,
     data::{Algorithm, Flags, FragmentConstants, PushExponent, UIPalette},
     engine::NOMINAL_WINDOW_SIZE,
-    util::Size,
     wgsl::OverrideConstants,
 };
 
@@ -69,7 +68,6 @@ impl From<&UiState> for FragmentConstants {
             viewport_translate: state.viewport_translate.as_vec2().into(),
             viewport_zoom: state.viewport_zoom.into(),
             viewport_size: state.viewport_size.into(),
-            buffer_size: Size::ZERO,
             max_iter: state.max_iter,
             palette: state.palette.into(),
             inspector_point_pixel_address: WgslVec2::default(),
@@ -586,7 +584,6 @@ mod conversion_tests {
         FragmentConstants {
             viewport_translate: crate::vec2(-0.75, 0.1).into(),
             viewport_zoom: 2.5,
-            viewport_size: Size::new(800, 600),
             max_iter: 256,
             ..Default::default()
         }

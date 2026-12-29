@@ -24,7 +24,6 @@ pub struct FragmentConstants {
     pub viewport_size: Size, // 64 bits
     pub palette: Palette, // 64 bits
     /// size of pixel cache grid we've allocated
-    pub buffer_size: Size, // 64 bits
     pub inspector_point_pixel_address: WgslVec2, // 64 bits
     pub viewport_translate: WgslVec2, // 64 bits
 
@@ -47,14 +46,13 @@ impl FragmentConstants {
 }
 
 impl Default for FragmentConstants {
-    /// Caution: The default implementation sets both `viewport_size` and `buffer_size` to (0,0).
+    /// Caution: The default implementation sets `viewport_size` to (0,0).
     fn default() -> Self {
         Self {
             flags: WgslFlags::default(),
             viewport_translate: WgslVec2::default(),
             viewport_zoom: Self::DEFAULT_ZOOM,
             viewport_size: Size::new(0, 0),
-            buffer_size: Size::new(0, 0),
             max_iter: Self::DEFAULT_MAX_ITER,
             palette: Palette::default(),
             inspector_point_pixel_address: WgslVec2::default(),

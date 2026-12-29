@@ -77,14 +77,11 @@ mod tests {
         wgsl::OverrideConstants,
     };
 
-    const TEST_GRID_SIZE: UVec2 = uvec2(2560, 1440);
-
     fn test_frag_consts() -> FragmentConstants {
         FragmentConstants {
             flags: Flags::NEEDS_REITERATE.into(),
             viewport_zoom: 0.3,
             viewport_size: Size::new(1024, 1024),
-            buffer_size: TEST_GRID_SIZE.into(),
             max_iter: 10,
             palette: Palette::default(),
             ..Default::default()
