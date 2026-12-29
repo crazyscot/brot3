@@ -178,6 +178,11 @@ impl Controller {
             shader_last_elapsed: None,
             png_compression: options.compress,
         };
+        if let Some(pos) = &options.inspect {
+            c.inspector.active = true;
+            c.inspector.stale = true;
+            c.inspector.position = c.pixel_address_to_complex((*pos).as_vec2().as_dvec2());
+        }
         c.just_loaded();
         c
     }

@@ -144,6 +144,11 @@ pub(crate) struct Args {
     /// The compression level to use when saving PNG images.
     pub compress: PngCompression,
 
+    /// If set, starts up the inspector at the specified pixel position. This is in the format "X,Y"
+    /// (e.g. "1920,1080").
+    #[arg(long, value_name = "X,Y")]
+    pub inspect: Option<Size>,
+
     #[arg(hide = true, long)]
     pub debug_wgsl: bool,
     #[arg(hide = true, long)]
