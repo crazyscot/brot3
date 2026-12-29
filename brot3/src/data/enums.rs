@@ -86,7 +86,7 @@ where
 /// Helper trait for enums allowing cycling through the variants.
 /// This only works where the number of enums can be converted between `usize` and `isize` without
 /// overflow.
-pub trait EnumCycle: strum::VariantArray + Copy + PartialEq + 'static {
+pub(crate) trait EnumCycle: strum::VariantArray + Copy + PartialEq + 'static {
     /// Adds the given delta to the enum, cycling around the end if necessary
     #[must_use]
     fn step(self, delta: isize) -> Self {
@@ -97,11 +97,13 @@ pub trait EnumCycle: strum::VariantArray + Copy + PartialEq + 'static {
     }
     /// Steps to the next enum variant, cycling around to the start if necessary.
     #[must_use]
+    #[allow(dead_code)]
     fn next(self) -> Self {
         self.step(1)
     }
     /// Steps to the previous enum variant, cycling around to the end if necessary.
     #[must_use]
+    #[allow(dead_code)]
     fn prev(self) -> Self {
         self.step(-1)
     }

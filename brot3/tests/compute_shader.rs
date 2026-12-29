@@ -2,7 +2,7 @@
 
 use std::{path::Path, time::Instant};
 
-use brot3::compute::ComputeController;
+use brot3::app::compute::ComputeController;
 use brot3::data::{Exponent, Modifier};
 use brot3::{data::FragmentConstants, state::UiState};
 use glam::uvec2;

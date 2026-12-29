@@ -29,7 +29,6 @@ dashu-cmplx = "0.5.0"
 dashu-float = { version = "0.5.0", default-features = false }
 derive_more = { version = "2.1.1", default-features = false }
 dirs = "7.0.0"
-document-features = "0.2.12"
 easy-cast = { version = "0.7.1", default-features = false }
 easy-shader-runner = { path = "easy-shader-runner", default-features = false }
 egui = "0.36.2"

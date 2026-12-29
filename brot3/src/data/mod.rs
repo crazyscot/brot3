@@ -12,17 +12,15 @@ mod size;
 mod vec2;
 mod wgsl_defs;
 
-pub use easy_cast;
-pub use enums::{
-    Algorithm, BoundaryClass, Colourer, EnumCycle, Modifier, NumericType, RenderMode, WgslEnum,
-};
+pub use enums::{Algorithm, BoundaryClass, Colourer, Modifier, NumericType, RenderMode, WgslEnum};
 pub use exponent::Exponent;
 pub use flags::{Flags, WgslFlags};
-pub use float::FloatIsNear;
-pub use pixel_spacing::PixelSpacing;
+pub(crate) use float::FloatIsNear;
+pub(crate) use pixel_spacing::PixelSpacing;
 pub use point::PointResult;
 pub use push_constants::{FragmentConstants, Palette, UIPalette};
 pub use push_exponent::PushExponent;
 pub use size::Size;
 pub use vec2::WgslVec2;
+#[doc(hidden)]
 pub use wgsl_defs::ALL as ALL_WGSL;

@@ -9,22 +9,24 @@ pub(crate) mod fractal;
 pub use colour::colour_data;
 pub use fractal::AlgorithmModifiers;
 pub use fractal::MandelbrotPerturbed;
-pub use fractal::mandelbrot_perturbed_compute_reference_iters;
-pub use fractal::render;
+
 // Expose internals for use by benchmarks
 #[doc(hidden)]
-pub use fractal::{AlgorithmDetail, MandelbrotFamily, RunningConstants, RunningVariables};
+pub use fractal::{
+    AlgorithmDetail, MandelbrotFamily, RunningConstants, RunningVariables,
+    mandelbrot_perturbed_compute_reference_iters, render,
+};
 
 use crate::{UVec2, Vec2, uvec2};
 
 /// The size of the complex plane that you see at the default zoom level, at the
 /// [`NOMINAL_WINDOW_SIZE`].
-pub const DEFAULT_FRACTAL_PLANE_SIZE: f64 = 4.0;
+pub(crate) const DEFAULT_FRACTAL_PLANE_SIZE: f64 = 4.0;
 
 /// The window size that defines a zoom factor of 1.0.
 ///
 /// This happens to be what we get by default from winit on Linux.
-pub const NOMINAL_WINDOW_SIZE: UVec2 = uvec2(800, 600);
+pub(crate) const NOMINAL_WINDOW_SIZE: UVec2 = uvec2(800, 600);
 
 pub(crate) fn new_york_distance(a: Vec2, b: Vec2) -> f32 {
     (a.x - b.x).abs() + (a.y - b.y).abs()

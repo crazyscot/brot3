@@ -39,7 +39,6 @@ use crate::{
     maths::Exponentiator,
 };
 
-#[macro_export]
 /// Exponent dispatcher.
 /// **(Second-order macro!)**
 ///
@@ -48,6 +47,8 @@ use crate::{
 /// * `$run_it`: Target macro that does something useful. Invoked as `$run_it!(Exponentiator,
 ///   $alg)`.
 /// * `$alg`: Algorithm type to pass to `$run_it`
+#[macro_export]
+#[doc(hidden)]
 macro_rules! exponent_monomorph {
     ($exponent: expr, $run_it: ident, $alg:ty) => {
         match *$exponent.typ {
@@ -749,6 +750,7 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::Flags;
+    use crate::data::BoundaryClass;
     use crate::{
         Vec2,
         data::{Algorithm, FragmentConstants, PushExponent, UIPalette},
@@ -757,7 +759,6 @@ mod tests {
         util::Size,
         vec2,
     };
-    use crate::{data::BoundaryClass, make_bigcomplex};
 
     fn test_frag_consts() -> FragmentConstants {
         FragmentConstants {

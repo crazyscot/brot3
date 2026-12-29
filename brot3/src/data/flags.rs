@@ -49,8 +49,8 @@ impl Flags {
 impl WgslFlags {
     #[must_use]
     /// Wrapper for `Flags::contains`
-    pub fn contains(&self, flag: Flags) -> bool {
-        Flags::from(*self).contains(flag)
+    pub fn contains(self, flag: Flags) -> bool {
+        Flags::from(self).contains(flag)
     }
 
     /// Wrapper for `Flags::set`

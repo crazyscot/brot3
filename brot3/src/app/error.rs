@@ -1,5 +1,6 @@
 #[derive(thiserror::Error, Debug)]
 #[allow(missing_docs)]
+#[doc(hidden)]
 pub enum MainError {
     #[error("Shader directory cannot be specified when CARGO_MANIFEST_DIR is set")]
     ManifestShaderConflict,

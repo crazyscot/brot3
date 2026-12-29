@@ -2,17 +2,19 @@
 
 use thiserror::Error;
 
-mod dynfmt;
+#[macro_use]
+pub(crate) mod dynfmt;
 mod uistate;
 mod zoom;
 
-pub use crate::data::Exponent;
+pub(crate) use crate::data::Exponent;
 pub use dynfmt::dynamic_format;
 pub use uistate::{UiState, UiStateSaveFile};
 pub use zoom::ViewportZoom;
 
 #[derive(Error, Debug)]
 #[allow(missing_docs)]
+#[doc(hidden)]
 /// The error type used by [`crate::state`].
 pub enum Error {
     #[error("Unsupported save file version {0}")]

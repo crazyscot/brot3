@@ -16,6 +16,7 @@ use crate::CBig;
 ///         #[serde(with = "crate::bignum::custom_serde")]
 ///         pub some_field: CBig,
 /// ```
+#[allow(unreachable_pub, reason = "needs to be public for tests to use it")]
 pub trait BigComplexExt {
     /// The error type to use
     type ParseErr;
@@ -43,6 +44,7 @@ pub trait BigComplexExt {
     fn from_str_b3(s: &str) -> Result<Self, Self::ParseErr>
     where
         Self: Sized;
+    #[allow(dead_code, reason = "used by tests")]
     /// Custom conversion to string for complex numbers in the format used by brot3
     fn to_str_b3(&self) -> String;
 }
@@ -117,6 +119,7 @@ impl BigComplexExt for crate::CBig {
 /// # Panics
 /// If the numeric conversion failed
 #[macro_export]
+#[doc(hidden)]
 macro_rules! make_bigcomplex {
     ($x: expr, $y: expr) => {{
         use $crate::BigComplexExt;
@@ -129,10 +132,8 @@ macro_rules! make_bigcomplex {
 /// This enum provides detailed context for why a parse operation failed,
 /// making it easier to diagnose input errors.
 #[derive(Clone, Debug, PartialEq, Error)]
+#[allow(unreachable_pub, reason = "needs to be public for tests to use it")]
 pub enum ParseError {
-    /// The input format is invalid (e.g., missing imaginary unit 'i').
-    #[error("Invalid complex number format: {0}")]
-    InvalidFormat(String),
     /// The real component failed to parse.
     #[error("Invalid real part: {0}")]
     InvalidRealPart(String),

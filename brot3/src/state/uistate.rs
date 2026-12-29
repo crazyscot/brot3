@@ -257,7 +257,7 @@ mod serde_tests {
     use strum::VariantArray;
 
     use super::*;
-    use crate::{data::Colourer, make_bigcomplex};
+    use crate::data::Colourer;
 
     fn create_test_state() -> UiState {
         UiState {
@@ -565,7 +565,6 @@ mod conversion_tests {
     use glam::uvec2;
 
     use super::*;
-    use crate::make_bigcomplex;
 
     fn test_ui_state() -> UiState {
         UiState {

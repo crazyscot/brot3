@@ -3,11 +3,11 @@
 //! Based on earlier work by Abel <abel465@gmail.com>, see <https://github.com/abel465/mandelbrot>
 
 #![allow(missing_debug_implementations)]
-
+#![allow(dead_code)]
 use crate::UVec2;
 
 /// Common operations (shared code) between `GridRef` and `GridRefMut`
-pub trait GridShared<'a, T> {
+pub(crate) trait GridShared<'a, T> {
     /// Accessor for the 2-dimensional size of the buffer
     fn size(&self) -> UVec2;
 
@@ -34,9 +34,10 @@ pub trait GridShared<'a, T> {
 #[derive(Clone, Copy)]
 /// A read-only view of a two-dimensional array, that uses a borrowed slice (one-dimensional) as
 /// storage.
+#[doc(hidden)]
 ///
 /// Note that coordinates are mapped to the array in (y,x) order.
-pub struct GridRef<'a, T> {
+pub(crate) struct GridRef<'a, T> {
     /// Dimensions of the underlying buffer
     size: UVec2,
     buffer: &'a [T],
@@ -87,7 +88,8 @@ impl<'a, T: Copy + Default> GridRef<'a, T> {
 
 /// A mutable view of a two-dimensional array, that uses a borrowed slice (one-dimensional) as
 /// storage. This is the mutable version of [`GridRef`].
-pub struct GridRefMut<'a, T> {
+#[doc(hidden)]
+pub(crate) struct GridRefMut<'a, T> {
     size: UVec2,
     buffer: &'a mut [T],
 }
@@ -124,17 +126,17 @@ impl<'a, T: Copy + Default> GridRefMut<'a, T> {
 
     /// Creates a read-only copy borrowing this struct's buffer
     #[must_use]
-    pub fn as_ref(&self) -> GridRef<'_, T> {
+    pub(crate) fn as_ref(&self) -> GridRef<'_, T> {
         GridRef::new(self.size, self.buffer)
     }
 
     #[must_use]
-    /// Accesses a given grid co-ordinate
+    /// Accesses a given grid co-ordinate (read-only)
     ///
     /// Safety is guaranteed.
     /// If the requested co-ordinates are outside of the underlying storage, returns undefined data
     /// (but without crashing).
-    pub fn get(&self, p: UVec2) -> T {
+    pub(crate) fn get(&self, p: UVec2) -> T {
         if self.address_valid(p) {
             self.buffer[self.address(p)]
         } else {
@@ -147,7 +149,7 @@ impl<'a, T: Copy + Default> GridRefMut<'a, T> {
     /// Safety is guaranteed. If the given coordinates are out of bounds, the write is ignored.
     /// (This is not as unhelpful as you might think. In the GPU, branches are pre-emptively
     /// executed, but a panic in one branch might take down all branches.)
-    pub fn set(&mut self, p: UVec2, value: T) {
+    pub(crate) fn set(&mut self, p: UVec2, value: T) {
         if self.address_valid(p) {
             self.buffer[self.address(p)] = value;
         }
@@ -170,7 +172,7 @@ impl<'a, T: Copy + Default> GridRefMut<'a, T> {
 /// **Not available in `no_std` (GPU) environments.**
 ///
 /// See also [`GridRef`] and [`GridRefMut`].
-pub struct Grid<T> {
+pub(crate) struct Grid<T> {
     /// Dimensions of the grid
     pub size: UVec2,
     /// Underlying storage
@@ -186,7 +188,7 @@ where
     /// The underlying storage `buffer` will be created of the correct size,
     /// with all elements default-initialised.
     #[must_use]
-    pub fn new(size: UVec2) -> Self {
+    pub(crate) fn new(size: UVec2) -> Self {
         Self {
             size,
             buffer: vec![Default::default(); (size.x * size.y) as usize],
@@ -195,12 +197,12 @@ where
 
     /// Creates a new read-only [`GridRef`] borrowing this struct's storage
     #[must_use]
-    pub fn as_ref(&self) -> GridRef<'_, T> {
+    pub(crate) fn as_ref(&self) -> GridRef<'_, T> {
         GridRef::new(self.size, &self.buffer)
     }
 
     /// Creates a new mutable [`GridRefMut`] borrowing this struct's storage
-    pub fn as_ref_mut(&mut self) -> GridRefMut<'_, T> {
+    pub(crate) fn as_ref_mut(&mut self) -> GridRefMut<'_, T> {
         GridRefMut::new(self.size, &mut self.buffer)
     }
 
@@ -224,7 +226,7 @@ where
     ///
     /// If the requested co-ordinates are outside of the underlying storage
     #[must_use]
-    pub fn get(&self, p: UVec2) -> T {
+    pub(crate) fn get(&self, p: UVec2) -> T {
         self.as_ref().get(p)
     }
 
@@ -233,7 +235,7 @@ where
     /// # Panics
     ///
     /// If the requested co-ordinates are outside of the underlying storage
-    pub fn set(&mut self, p: UVec2, value: T) {
+    pub(crate) fn set(&mut self, p: UVec2, value: T) {
         self.as_ref_mut().set(p, value);
     }
 

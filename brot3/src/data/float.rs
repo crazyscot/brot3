@@ -4,7 +4,7 @@
 
 /// Helper trait for float comparisons
 #[allow(missing_docs)]
-pub trait FloatIsNear {
+pub(crate) trait FloatIsNear {
     #[allow(clippy::wrong_self_convention)]
     fn is_near(self, other: Self) -> bool;
 }

@@ -130,8 +130,9 @@ impl From<RgbVec> for Hsl {
 /// Packed RGBA colour as a single u32, with 8 bits per channel.
 /// This is assembled as a u32, but endian swapped as necessary so that it can be directly cast to a
 /// `[u8]` and written to a PNG file.
+#[allow(dead_code)]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct PackedRgba8(pub u32);
+pub(crate) struct PackedRgba8(pub u32);
 
 impl From<RgbVec> for PackedRgba8 {
     fn from(rgbvec: RgbVec) -> Self {

@@ -120,27 +120,27 @@ impl Exponent {
 
     /// Check if this exponent is within the given bounds (inclusive)
     #[must_use]
-    pub fn is_valid(&self, min: i32, max: i32) -> bool {
+    pub fn is_valid(self, min: i32, max: i32) -> bool {
         let (minf, maxf) = (f32::conv_approx(min), f32::conv_approx(max));
         match self {
-            Exponent::Integer(i) => i >= &min && i <= &max,
-            Exponent::Real(r) => *r >= minf && *r <= maxf,
+            Exponent::Integer(i) => i >= min && i <= max,
+            Exponent::Real(r) => r >= minf && r <= maxf,
         }
     }
 
     /// Convert to the GPU-facing `PushExponent` structure
     #[must_use]
-    pub fn to_push_exponent(&self) -> PushExponent {
+    pub fn to_push_exponent(self) -> PushExponent {
         match self {
             Exponent::Integer(i) => PushExponent {
                 typ: NumericType::Integer.into(),
-                int: *i,
+                int: i,
                 real: 0.0,
             },
             Exponent::Real(r) => PushExponent {
                 typ: NumericType::Float.into(),
                 int: 0,
-                real: *r,
+                real: r,
             },
         }
     }
@@ -156,7 +156,7 @@ impl Exponent {
 
     #[must_use]
     #[allow(missing_docs)]
-    pub fn display_string(&self) -> String {
+    pub fn display_string(self) -> String {
         match self {
             Exponent::Integer(i) => format!("{i}"),
             Exponent::Real(r) => format!("{r:.3}"),

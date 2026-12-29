@@ -367,7 +367,6 @@ dependencies = [
  "dashu-float",
  "derive_more 2.1.1",
  "dirs",
- "document-features",
  "easy-cast 0.7.1",
  "easy-shader-runner",
  "egui_extras",

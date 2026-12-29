@@ -8,6 +8,7 @@ use num_traits::AsPrimitive as _;
 
 use crate::Complex;
 
+#[doc(hidden)]
 pub trait Exponentiator: Copy + Clone {
     fn apply_to(self, z: Complex) -> Complex;
     fn apply_power_minus_1_to(self, z: Complex) -> Complex;
@@ -47,6 +48,7 @@ macro_rules! power_unrolled {
     ($pow:literal) => {
         paste::paste! {
             #[derive(Copy, Clone, Debug)]
+            #[doc(hidden)]
             pub struct [<Power $pow>] {}
             impl Exponentiator for [<Power $pow>] {
                 #[inline(always)]
@@ -88,6 +90,7 @@ int_powers!(2, 3, 4, 5, 6);
  */
 
 #[derive(Copy, Clone, Debug)]
+#[doc(hidden)]
 pub struct RealPower(pub f32);
 impl Exponentiator for RealPower {
     #[inline]

@@ -1,6 +1,6 @@
 /// Helper trait for calculating the size of a pixel in the complex plane, given the current zoom
 /// and viewport size.
-pub trait PixelSpacing
+pub(crate) trait PixelSpacing
 where
     Self: num_traits::Float + 'static + Copy + core::marker::Sized,
 {

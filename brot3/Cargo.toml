@@ -43,7 +43,6 @@ dashu-cmplx = { workspace = true, features = ["serde"] }
 dashu-float.workspace = true
 derive_more = { workspace = true, default-features = false, features = ["debug", "display", "eq"] }
 dirs = { workspace = true, optional = true }
-document-features.workspace = true
 easy-cast = { workspace = true, features = ["std", "libm"] }
 easy-shader-runner = { workspace = true, default-features = false, optional = true }
 egui_extras = { workspace = true, features = ["image"], optional = true }

@@ -18,7 +18,7 @@ use easy_cast::CastApprox;
 use glam::Vec2;
 use thiserror::Error;
 
-use crate::compute::ComputeController;
+use crate::app::compute::ComputeController;
 
 /// The primary error type used by this module
 #[derive(Error, Debug, strum::EnumIs)]
@@ -27,7 +27,7 @@ pub enum LoadSaveError {
     #[error(transparent)]
     Internal(#[from] LoadSaveErrorInternal),
     #[error("Compute shader controller failed: {0}")]
-    ComputeController(#[from] crate::compute::ComputeControllerError),
+    ComputeController(#[from] crate::app::compute::ComputeControllerError),
 }
 
 /// Internal errors related to saving files. (The hierarchy is necessary to avoid type recursion.)
