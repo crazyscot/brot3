@@ -726,10 +726,6 @@ impl RenderPass {
                 multiview_mask: None,
             });
 
-            for id in &textures_delta.free {
-                self.ui_renderer.free_texture(id);
-            }
-
             self.ui_renderer.render(
                 &mut rpass.forget_lifetime(),
                 clipped_primitives,
@@ -744,6 +740,11 @@ impl RenderPass {
         }
 
         let _ = ctx.queue.submit(Some(encoder.finish()));
+
+        for id in &textures_delta.free {
+            self.ui_renderer.free_texture(id);
+        }
+
         true
     }
 
