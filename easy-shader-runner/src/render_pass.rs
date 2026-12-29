@@ -243,7 +243,7 @@ impl RenderPass {
             ctx.config.format,
             &vertex_buffer_layouts,
             &shader.source,
-            &vec![],
+            &[],
         );
 
         let ui_renderer = egui_wgpu::Renderer::new(

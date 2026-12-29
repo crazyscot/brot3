@@ -104,7 +104,7 @@ impl super::Controller {
                     .show_ui(ui, |ui| {
                         for it in Colourer::iter() {
                             let label: &'static str = it.into();
-                            ui.selectable_value(&mut self.state.palette.colourer, it.into(), label)
+                            ui.selectable_value(&mut self.state.palette.colourer, it, label)
                                 .on_hover_text(it.get_documentation().unwrap_or_default());
                         }
                     });
@@ -124,7 +124,7 @@ impl super::Controller {
                             .show_ui(ui, |ui| {
                                 for it in Modifier::iter() {
                                     let label: &'static str = it.into();
-                                    if ui.selectable_value(&mut self.state.palette.brightness_style, it.into(), label)
+                                    if ui.selectable_value(&mut self.state.palette.brightness_style, it, label)
                                         .on_hover_text(it.get_documentation().unwrap_or_default())
                                         .clicked() {
                                             self.reiterate = true;
