@@ -73,10 +73,10 @@ impl From<&UiState> for FragmentConstants {
             viewport_zoom: state.viewport_zoom.into(),
             viewport_size: state.viewport_size.into(),
             buffer_size: Size::ZERO,
-            algorithm: state.algorithm.into(),
             max_iter: state.max_iter,
             palette: state.palette.into(),
             inspector_point_pixel_address: WgslVec2::default(),
+            ..Default::default()
         }
     }
 }
@@ -102,7 +102,7 @@ impl UiState {
             viewport_translate: CBig::try_new(xy.x, xy.y)
                 .map_err(|e| LibError::StateConversionFailed(e.to_string()))?,
             viewport_zoom: consts.viewport_zoom.into(),
-            algorithm: *consts.algorithm,
+            algorithm: override_consts.algorithm,
             max_iter: consts.max_iter,
             palette: UIPalette::reconstitute(
                 consts.palette,
@@ -602,7 +602,7 @@ mod conversion_tests {
         let state = UiState::reconstitute(&consts, &ovc).expect("conversion failed");
 
         assert_eq!(state.viewport_zoom, consts.viewport_zoom.into());
-        assert_eq!(state.algorithm, *consts.algorithm);
+        assert_eq!(state.algorithm, ovc.algorithm);
         assert_eq!(state.max_iter, consts.max_iter);
         assert_eq!(state.palette.colourer, ovc.colourer);
         assert!(!state.iteration_cull);
@@ -624,9 +624,10 @@ mod conversion_tests {
         #![allow(clippy::float_cmp, clippy::cast_possible_truncation)]
         let state = test_ui_state();
         let consts = FragmentConstants::from(&state);
+        let ovc = OverrideConstants::from(&state);
 
         assert_eq!(consts.viewport_zoom, state.viewport_zoom.0 as f32);
-        assert_eq!(*consts.algorithm, state.algorithm);
+        assert_eq!(ovc.algorithm, state.algorithm);
         assert_eq!(consts.max_iter, state.max_iter);
         assert!(!consts.flags.contains(Flags::ITERATION_CULL));
     }

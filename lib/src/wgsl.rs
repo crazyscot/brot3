@@ -103,6 +103,8 @@ impl ShaderConstants {
 /// in to the hostside fractal engine.
 #[derive(Debug, Clone, PartialEq, Copy)]
 pub struct OverrideConstants {
+    /// The fractal algorithm to use
+    pub algorithm: Algorithm,
     /// The exponent used in the fractal calculation.
     pub exponent: PushExponent,
     /// The colourer used for rendering.
@@ -131,6 +133,7 @@ impl Default for ShaderConstants {
 impl Default for OverrideConstants {
     fn default() -> Self {
         Self {
+            algorithm: Algorithm::Mandelbrot,
             exponent: PushExponent::default(),
             colourer: Colourer::Neon2,
             smooth_colouring: true,
@@ -150,6 +153,7 @@ impl From<&UiState> for ShaderConstants {
 impl From<&UiState> for OverrideConstants {
     fn from(state: &UiState) -> Self {
         Self {
+            algorithm: state.algorithm,
             exponent: state.exponent,
             colourer: state.palette.colourer,
             smooth_colouring: state.palette.smooth_colour,

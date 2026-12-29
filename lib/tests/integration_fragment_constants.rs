@@ -4,6 +4,7 @@ use brot3_lib::{
     data::{Algorithm, Flags, FragmentConstants, PushExponent, UIPalette},
     make_bigcomplex,
     ui::{UiState, ViewportZoom},
+    wgsl::OverrideConstants,
 };
 use glam::uvec2;
 
@@ -41,8 +42,8 @@ fn fragment_constants_from_uistate_preserves_algorithm() {
     ];
 
     for state in states {
-        let consts = FragmentConstants::from(&state);
-        assert_eq!(*consts.algorithm, state.algorithm);
+        let consts = OverrideConstants::from(&state);
+        assert_eq!(consts.algorithm, state.algorithm);
     }
 }
 

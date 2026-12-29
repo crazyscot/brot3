@@ -9,7 +9,7 @@ use const_default::ConstDefault;
 use my_wgsl::WgslCompatible;
 use serde::{Deserialize, Deserializer};
 
-use crate::{Algorithm, Colourer, Modifier, Size, WgslEnum, WgslFlags, WgslVec2};
+use crate::{Colourer, Modifier, Size, WgslFlags, WgslVec2};
 
 #[derive(Copy, Clone, Debug, WgslCompatible)]
 // We used to only derive NoUninit on non-spirv, because Vec2 is not marked as NoUninit on spirv builds.
@@ -30,8 +30,9 @@ pub struct FragmentConstants {
 
     pub flags: WgslFlags, // u32
     pub viewport_zoom: f32,
-    pub algorithm: WgslEnum<Algorithm>, // u32
     pub max_iter: u32,
+
+    pub padding: u32,
 }
 
 // compile time assertion: confirm that push constants will fit into the size that e-s-r requests
@@ -55,9 +56,9 @@ impl Default for FragmentConstants {
             viewport_size: Size::new(0, 0),
             buffer_size: Size::new(0, 0),
             max_iter: Self::DEFAULT_MAX_ITER,
-            algorithm: Algorithm::default().into(),
             palette: Palette::default(),
             inspector_point_pixel_address: WgslVec2::default(),
+            padding: 0,
         }
     }
 }

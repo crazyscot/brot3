@@ -377,8 +377,8 @@ mod tests {
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
-        assert_eq!(*consts.algorithm, Algorithm::Mandelbrot);
         let override_consts = OverrideConstants {
+            algorithm: Algorithm::Mandelbrot,
             exponent: PushExponent::default(),
             colourer: Colourer::None,
             smooth_colouring: true,
@@ -408,8 +408,8 @@ mod tests {
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
-        assert_eq!(*consts.algorithm, Algorithm::Mandelbrot);
         let override_consts = OverrideConstants {
+            algorithm: Algorithm::Mandelbrot,
             exponent: PushExponent::default(),
             colourer: Colourer::None,
             smooth_colouring: true,
@@ -439,8 +439,8 @@ mod tests {
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
-        assert_eq!(*consts.algorithm, Algorithm::Mandelbrot);
         let override_consts = OverrideConstants {
+            algorithm: Algorithm::Mandelbrot,
             exponent: PushExponent::default(),
             colourer: Colourer::None,
             smooth_colouring: true,
@@ -469,8 +469,8 @@ mod tests {
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
-        assert_eq!(*consts.algorithm, Algorithm::Mandelbrot);
         let override_consts = OverrideConstants {
+            algorithm: Algorithm::Mandelbrot,
             exponent: PushExponent::default(),
             colourer: Colourer::None,
             smooth_colouring: true,

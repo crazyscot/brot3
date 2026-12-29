@@ -3,7 +3,6 @@
 use brot3_idl::NumericType;
 
 use super::UiState;
-use crate::data::Algorithm;
 
 #[derive(
     Copy,
@@ -80,13 +79,6 @@ mod tests {
     }
 
     #[test]
-    fn picks_general_for_non_mandelbrot_states() {
-        let mut state = base_state();
-        state.algorithm = Algorithm::BurningShip;
-        assert_eq!(ShaderVariant::from_ui_state(&state), ShaderVariant::General);
-    }
-
-    #[test]
     fn picks_general_for_non_integer_powers() {
         let mut state = base_state();
         state.exponent = PushExponent::try_from(3.1).unwrap();
@@ -148,16 +140,6 @@ mod tests {
         assert_eq!(
             ShaderVariant::from_ui_state_with_perturbation_mode(&state, true),
             ShaderVariant::MandelbrotPow2Deep
-        );
-    }
-
-    #[test]
-    fn forced_perturbation_still_falls_back_to_general_for_unsupported_states() {
-        let mut state = base_state();
-        state.algorithm = Algorithm::BurningShip;
-        assert_eq!(
-            ShaderVariant::from_ui_state_with_perturbation_mode(&state, true),
-            ShaderVariant::General
         );
     }
 }

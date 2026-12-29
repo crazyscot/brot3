@@ -90,7 +90,7 @@ pub fn render(
     let point = offset + constants.viewport_translate;
     let dc = Complex::from(offset);
 
-    let c = if constants.algorithm.0 == Algorithm::Mandeldrop {
+    let c = if override_consts.algorithm == Algorithm::Mandeldrop {
         Complex::from(point).recip()
     } else {
         Complex::from(point)
@@ -104,7 +104,7 @@ pub fn render(
                 consts: RunningConstants::perturbed_with(
                     c,
                     $expo,
-                    *constants.algorithm,
+                    override_consts.algorithm,
                     dc.into(),
                     reference_points,
                 ),
@@ -247,9 +247,9 @@ impl AlgorithmModifiers {
     }
 }
 
-impl From<&FragmentConstants> for AlgorithmModifiers {
-    fn from(consts: &FragmentConstants) -> Self {
-        AlgorithmModifiers::from(*consts.algorithm)
+impl From<&OverrideConstants> for AlgorithmModifiers {
+    fn from(consts: &OverrideConstants) -> Self {
+        AlgorithmModifiers::from(consts.algorithm)
     }
 }
 
@@ -784,12 +784,15 @@ mod tests {
     #[test]
     fn variant_correctness() {
         let point = crate::vec2(-0.75, 0.75);
-        let mut consts = test_frag_consts();
-        *consts.algorithm = Algorithm::Variant;
+        let consts = test_frag_consts();
+        let ovc = OverrideConstants {
+            algorithm: Algorithm::Variant,
+            ..Default::default()
+        };
         // Variant has a debug_assert! consistency check
         let result = engine::render(
             &consts,
-            &OverrideConstants::default(),
+            &ovc,
             point - consts.viewport_translate,
             &[Vec2::ZERO; 0],
         );

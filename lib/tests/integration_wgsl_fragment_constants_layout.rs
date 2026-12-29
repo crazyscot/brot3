@@ -6,6 +6,7 @@ fn parse_module() -> Module {
     let mut src = String::from(include_str!("../src/wgsl/common.wgsl"));
     src.push('\n');
     src.push_str(&brot3_idl::ALL_WGSL);
+    src.push_str(&String::from(include_str!("../src/wgsl/complex.wgsl")));
     naga::front::wgsl::parse_str(&src).expect("WGSL parse failed for common.wgsl")
 }
 
@@ -169,8 +170,8 @@ fn fragment_constants_wgsl_definition_matches_contract() {
             ("viewport_translate", ExpectedType::F32x2),
             ("flags", ExpectedType::NamedStruct("WgslFlags")),
             ("viewport_zoom", ExpectedType::F32),
-            ("algorithm", ExpectedType::U32),
             ("max_iter", ExpectedType::U32),
+            ("padding", ExpectedType::U32),
         ],
     );
 }
