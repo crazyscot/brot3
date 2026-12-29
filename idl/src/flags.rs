@@ -17,11 +17,11 @@ bitflags::bitflags! {
 /// Flag bits for shader operation, packed into a u32 in the push constants
 pub struct Flags : u32 {
     // TODO: Auto-sync these flag definitions with common.wgsl
-    const NEEDS_REITERATE = 1 << 0;
+    const NEEDS_REITERATE = 1 << 0; // Not used by wgsl
     const INSPECTOR_ACTIVE = 1 << 1;
     const PERTURBATION_MODE = 1 << 2;
     const ITERATION_CULL = 1<<3;
-    /// Set if we want to calculate distance estimation information (which is moderately expensive)
+    /// Set if we want to calculate distance estimation information (which is moderately expensive). Not used by wgsl (it comes through as a wgsl override instead); only used by CPU renders.
     const DISTANCE_ESTIMATE = 1<<4;
 
     const _ = !0;

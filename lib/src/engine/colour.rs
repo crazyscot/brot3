@@ -43,7 +43,7 @@ pub fn colour_data(
     let mut rgb: RgbVec = colour_main(constants, iters, override_consts.colourer);
     deprintln!("interim rgb: {rgb:?}");
 
-    let mut factor = factor_for(*constants.palette.brightness_style, &data);
+    let mut factor = factor_for(override_consts.brightness_style, &data);
     // Short-circuit to black for points inside the set, regardless of modifier
     factor = if data.inside() { 0.0 } else { factor };
     rgb.0 *= factor;
@@ -285,7 +285,10 @@ mod tests {
                 palette: Palette::default(),
                 ..Default::default()
             };
-            let override_consts = OverrideConstants::default().with_colourer(colourer);
+            let override_consts = OverrideConstants {
+                colourer,
+                ..Default::default()
+            };
             let data = PointResult::new(
                 iters,
                 iters_fraction,
@@ -310,7 +313,10 @@ mod tests {
                 palette: Palette::default(),
                 ..Default::default()
             };
-            let override_consts = OverrideConstants::default().with_colourer(c);
+            let override_consts = OverrideConstants {
+                colourer: c,
+                ..Default::default()
+            };
             let data = PointResult::DEFAULT;
             let result = super::colour_data(data, &consts, &override_consts);
             assert_eq!(result, RgbVec::BLACK, "case {c}");
@@ -367,7 +373,7 @@ mod tests {
     fn filaments() {
         let mut consts = FragmentConstants {
             max_iter: 200,
-            palette: Palette::default().with_brightness(Modifier::Filaments),
+            palette: Palette::default(),
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
@@ -376,6 +382,7 @@ mod tests {
             exponent: PushExponent::default(),
             colourer: Colourer::None,
             smooth_colouring: true,
+            brightness_style: Modifier::Filaments,
         };
 
         consts.viewport_zoom = 0.83;
@@ -397,7 +404,7 @@ mod tests {
     fn filaments2() {
         let mut consts = FragmentConstants {
             max_iter: 200,
-            palette: Palette::default().with_brightness(Modifier::Filaments),
+            palette: Palette::default(),
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
@@ -406,6 +413,7 @@ mod tests {
             exponent: PushExponent::default(),
             colourer: Colourer::None,
             smooth_colouring: true,
+            brightness_style: Modifier::Filaments,
         };
 
         // Origin (0,0), zoom 30 => the viewport is filled by the cardioid
@@ -428,7 +436,6 @@ mod tests {
     fn filaments3() {
         let mut consts = FragmentConstants {
             max_iter: 200,
-            palette: Palette::default().with_brightness(Modifier::Filaments),
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
@@ -437,6 +444,7 @@ mod tests {
             exponent: PushExponent::default(),
             colourer: Colourer::None,
             smooth_colouring: true,
+            brightness_style: Modifier::Filaments,
         };
 
         consts.viewport_zoom = 4.0;
@@ -458,7 +466,6 @@ mod tests {
     fn radius() {
         let mut consts = FragmentConstants {
             max_iter: 200,
-            palette: Palette::default().with_brightness(Modifier::FinalRadius),
             viewport_size: uvec2(500, 500).into(),
             ..Default::default()
         };
@@ -467,6 +474,7 @@ mod tests {
             exponent: PushExponent::default(),
             colourer: Colourer::None,
             smooth_colouring: true,
+            brightness_style: Modifier::FinalRadius,
         };
 
         consts.viewport_zoom = 1.29;

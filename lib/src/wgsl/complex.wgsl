@@ -18,9 +18,25 @@ fn c_abs2(z: ComplexF32) -> f32 {
   return dot(z, z);
 }
 
-fn c_abs(z: ComplexF32) -> f32 {
+// Absolute value of the complex, fast and naive:
+// prone to intermediate overflow.
+fn c_abs_naive(z: ComplexF32) -> f32 {
   return length(z);
 }
+
+// Variant of c_abs which scales by largest component first,
+// to avoid unnecessary overflow or underflow.
+fn c_abs_lcf(z: vec2<f32>) -> f32 {
+    let a = abs(z);
+    let max_c = max(a.x, a.y);
+    if (max_c == 0.0) {
+        return 0.0;
+    }
+    let min_c = min(a.x, a.y);
+    let r = min_c / max_c;
+    return max_c * sqrt(1.0 + r * r);
+}
+
 
 fn c_mul(a: ComplexF32, b: ComplexF32) -> ComplexF32 {
   return ComplexF32(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x);
@@ -35,6 +51,7 @@ fn c_inv(z: ComplexF32) -> ComplexF32 {
   return ComplexF32(z.x, -z.y) / denom;
 }
 
+// TODO: Consider Smith's algorithm to avoid unnecessary overflows
 fn c_div(a: ComplexF32, b: ComplexF32) -> ComplexF32 {
   let denom = dot(b, b);
   return ComplexF32(dot(a, b), a.y * b.x - a.x * b.y) / denom;
@@ -46,6 +63,40 @@ fn c_exp(z: ComplexF32) -> ComplexF32 {
 
 fn c_log(z: ComplexF32) -> ComplexF32 {
   return ComplexF32(log(length(z)), atan2(z.y, z.x));
+}
+
+fn c_log_abs(z: vec2<f32>) -> f32 {
+    let a = abs(z);
+    let max_c = max(a.x, a.y);
+    if (max_c == 0.0) {
+        return -1e38; // Avoid -inf if needed
+    }
+    let min_c = min(a.x, a.y);
+    let r = min_c / max_c;
+    // log(max_c * sqrt(1 + r^2)) = log(max_c) + 0.5 * log(1 + r^2)
+    return log(max_c) + 0.5 * log(1.0 + r * r);
+}
+
+
+fn c_arg(z: ComplexF32) -> f32 {
+  let theta = atan2(z.y, z.x);
+  let signs = sign(z);
+  if (signs.x == 1.0) { return theta; }
+  if (signs.x == -1.0) {
+      if (signs.y >= 0.0) {
+        return theta + PI;
+      } else {
+        return theta - PI;
+      }
+    }
+  // else signs.x must be 0.0
+  if (signs.y > 0.0) {
+    return PI / 2.0;
+  } else if (signs.y < 0.0) {
+    return -PI / 2.0;
+  } else {
+    return 0.0; // z is 0, argument is strictly indeterminate
+  }
 }
 
 fn c_powc(a: ComplexF32, b: ComplexF32) -> ComplexF32 {

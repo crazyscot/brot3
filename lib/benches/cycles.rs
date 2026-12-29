@@ -173,7 +173,10 @@ library_benchmark_group!(
 
 fn col(colourer: Colourer) -> (FragmentConstants, OverrideConstants) {
     let consts = *CONSTS_M2_DEFAULT;
-    let override_consts = OverrideConstants::default().with_colourer(colourer);
+    let override_consts = OverrideConstants {
+        colourer,
+        ..Default::default()
+    };
     (consts, override_consts)
 }
 

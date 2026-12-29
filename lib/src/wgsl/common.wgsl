@@ -7,6 +7,7 @@ const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
 const FRAC_PI_2: f32 = 1.5707963;
 
+const ESCAPE_THRESHOLD: f32 = 10.0;
 const ESCAPE_THRESHOLD_SQ: f32 = 100.0;
 const ESCAPE_THRESHOLD_LOGLOG2: f32 = log2(log2(ESCAPE_THRESHOLD_SQ)); // 1.732_020_9;
 
@@ -21,6 +22,7 @@ override POWER_I: u32 = 2u;
 override POWER_F: f32 = 2.0;
 override COLOURER: u32 = Colourer_Neon2;
 override SMOOTH_COLOURING: bool = true;
+override BRIGHTNESS_STYLE: u32 = Modifier_Standard;
 
 @group(0) @binding(0)
 var<storage, read> reference_points: array<vec2<f32>>;
@@ -45,4 +47,29 @@ fn cull_iterations(iters_in: u32) -> u32 {
         return r;
     }
     return r - first_pass;
+}
+
+// Returns true if any component of the vector is infinite
+fn any_inf(v: vec2<f32>) -> bool {
+    let bits = bitcast<vec2<u32>>(v);
+    let abs_bits = bits & vec2<u32>(0x7fffffffu);
+    return any(abs_bits == vec2<u32>(0x7f800000u));
+}
+
+/// Returns the distance estimate classification for a point in the Mandelbrot set.
+/// z: The current complex value.
+/// dz_dist: The derivative of the distance estimate.
+/// pixel_spacing: The spacing of pixels in the complex plane.
+/// Returns a BoundaryClass indicating the proximity to the set.
+fn distance_est_class(z: vec2<f32>, dz_dist: vec2<f32>, pixel_spacing: f32, inside: bool) -> u32 {
+    if (inside) {
+        return BoundaryClass_Inside;
+    }
+    let log_zn = c_log_abs(z);
+    let log_dzn = c_log_abs(dz_dist);
+    // Combine in log-space to avoid overflowing in |z| / |dz|
+    let log_dist = log(2.0) + log_zn + log(max(log_zn, 1e-10)) - log_dzn;
+    let distance = exp(log_dist);
+    let threshold = pixel_spacing / 4.0;
+    return select(BoundaryClass_NotClose, BoundaryClass_Close, distance < threshold);
 }

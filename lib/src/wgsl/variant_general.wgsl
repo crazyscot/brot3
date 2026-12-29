@@ -6,19 +6,37 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let c = complex_offset + constants.viewport_translate;
 
     var z = vec2<f32>(0.0, 0.0);
+    var prev_z : vec2<f32>;
     var iter: u32 = 0u;
     let max_iter = max(1u, constants.max_iter);
     var norm_sqr: f32;
+    var prev_norm_sqr: f32;
+    // BRIGHTNESS_STYLE == Modifier_Filaments => distance estimate is wanted
+    var boundary = select(BoundaryClass_DontCare, BoundaryClass_Indeterminate, BRIGHTNESS_STYLE == Modifier_Filaments);
+    let dist_est_power = POWER_F - 1.0;
+    var dz_dist = vec2<f32>(0.0, 0.0);
 
     loop {
-        // TODO: Efficient int powers? Shader variant for real?
+        prev_z = z;
+        prev_norm_sqr = norm_sqr;
         z = c_powf(z, POWER_F) + c;
+
+        if boundary == BoundaryClass_Indeterminate {
+            dz_dist = POWER_F * c_mul(c_powf(prev_z, dist_est_power), dz_dist) + vec2<f32>(1.0, 0.0);
+            if any_inf(dz_dist) {
+                boundary = BoundaryClass_VeryClose;
+            }
+        }
 
         iter = iter + 1u;
         norm_sqr = dot(z, z);
         if (iter >= max_iter) | (norm_sqr > ESCAPE_THRESHOLD_SQ) {
             break;
         }
+    }
+
+    if boundary == BoundaryClass_Indeterminate {
+        boundary = distance_est_class(z, dz_dist, pixel_spacing, iter == max_iter);
     }
 
     let escaped = norm_sqr >= ESCAPE_THRESHOLD_SQ;
@@ -48,7 +66,8 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     if ((constants.flags.bits & FLAG_ITERATION_CULL) != 0u) {
         iter = cull_iterations(iter);
     }
-    var result = PointResult(iter, iter_fraction, 0.0, 0.0, BoundaryClass_Indeterminate);
+    let angle = c_arg(prev_z);
+    let result = PointResult(iter, iter_fraction, angle, prev_norm_sqr, boundary);
 
     return colour_pixel(result);
 }

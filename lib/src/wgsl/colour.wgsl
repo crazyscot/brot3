@@ -1,5 +1,32 @@
 
+fn factor_for(style: u32, data: PointResult) -> f32 {
+    switch style {
+        case Modifier_Standard: {
+            return 1.0;
+        }
+        case Modifier_Filaments: {
+            return select(0.1, 1.0, data.boundary == BoundaryClass_NotClose);
+        }
+        case Modifier_FinalAngle: {
+            return data.angle / TAU + 0.5;
+        }
+        case Modifier_FinalRadius: {
+            return data.radius_sqr / ESCAPE_THRESHOLD_SQ;
+        }
+        default: {
+            return 1.0;
+        }
+    }
+}
+
 fn colour_pixel(data: PointResult) -> vec3<f32> {
+    if data.iters >= constants.max_iter {
+        // if it's inside, return black (see also the short cut in the iteration function)
+        return vec3<f32>(0.0, 0.0, 0.0);
+    }
+    return colour_pixel_inner(data) * factor_for(BRIGHTNESS_STYLE, data);
+}
+fn colour_pixel_inner(data: PointResult) -> vec3<f32> {
     let iters = select(f32(data.iters), f32(data.iters) + data.iters_fraction, SMOOTH_COLOURING);
     switch COLOURER {
         case Colourer_BlackFade: {
@@ -24,7 +51,7 @@ fn colour_pixel(data: PointResult) -> vec3<f32> {
             return simple_cos(log(max(iters-3.0, 1.0)), vec3<f32>(2.0, 1.5, 1.0), vec3<f32>(0.0), 0.5);
         }
         case Colourer_None, default: {
-            return vec3(0.0, 0.0, 1.0);
+            return vec3(1.0, 1.0, 1.0);
         }
     }
 }

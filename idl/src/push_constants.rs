@@ -22,17 +22,16 @@ pub struct FragmentConstants {
     // Caution! Larger structs must be correctly aligned, hence the seemingly random ordering.
     /// window pixel size
     pub viewport_size: Size, // 64 bits
+    pub palette: Palette, // 64 bits
     /// size of pixel cache grid we've allocated
     pub buffer_size: Size, // 64 bits
     pub inspector_point_pixel_address: WgslVec2, // 64 bits
-    pub viewport_translate: WgslVec2,            // 64 bits
+    pub viewport_translate: WgslVec2, // 64 bits
 
     pub flags: WgslFlags, // u32
     pub viewport_zoom: f32,
     pub algorithm: WgslEnum<Algorithm>, // u32
     pub max_iter: u32,
-    pub palette: Palette, // 96 bits
-    pub padding: u32,     // required for NoUninit (multiple of 64)
 }
 
 // compile time assertion: confirm that push constants will fit into the size that e-s-r requests
@@ -59,7 +58,6 @@ impl Default for FragmentConstants {
             algorithm: Algorithm::default().into(),
             palette: Palette::default(),
             inspector_point_pixel_address: WgslVec2::default(),
-            padding: 0,
         }
     }
 }
@@ -78,13 +76,11 @@ impl FragmentConstants {
 #[repr(C)]
 /// The subset of Palette we keep in push constants
 pub struct Palette {
-    pub brightness_style: WgslEnum<Modifier>,
     pub gradient: f32,
     pub offset: f32,
 }
 impl ConstDefault for Palette {
     const DEFAULT: Self = Self {
-        brightness_style: WgslEnum(Modifier::DEFAULT),
         // N.B. Each colourer is at liberty to scale gradient & offset as may be reasonable.
         gradient: 1.,
         offset: 0.,
@@ -93,13 +89,6 @@ impl ConstDefault for Palette {
 impl Default for Palette {
     fn default() -> Self {
         Self::DEFAULT
-    }
-}
-impl Palette {
-    #[must_use]
-    pub fn with_brightness(mut self, style: Modifier) -> Self {
-        self.brightness_style = style.into();
-        self
     }
 }
 
@@ -193,11 +182,16 @@ impl UIPalette {
     }
 
     #[must_use]
-    pub fn reconstitute(palette: Palette, colourer: Colourer, smooth_colour: bool) -> Self {
+    pub fn reconstitute(
+        palette: Palette,
+        colourer: Colourer,
+        smooth_colour: bool,
+        brightness_style: Modifier,
+    ) -> Self {
         Self {
             colourer,
             smooth_colour,
-            brightness_style: *palette.brightness_style,
+            brightness_style,
             gradient: palette.gradient,
             offset: palette.offset,
         }
@@ -207,7 +201,6 @@ impl UIPalette {
 impl From<UIPalette> for Palette {
     fn from(other: UIPalette) -> Self {
         Self {
-            brightness_style: WgslEnum(other.brightness_style),
             gradient: other.gradient,
             offset: other.offset,
         }

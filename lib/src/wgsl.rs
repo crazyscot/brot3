@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use brot3_idl::{Colourer, PushExponent};
+use brot3_idl::{Colourer, Modifier, PushExponent};
 use log::debug;
 
 use crate::ui::{ShaderKey, ShaderVariant, UiState};
@@ -79,6 +79,7 @@ impl ShaderConstants {
     pub const POWER_F: &'static str = "POWER_F";
     pub const COLOURER: &'static str = "COLOURER";
     pub const SMOOTH_COLOURING: &'static str = "SMOOTH_COLOURING";
+    pub const BRIGHTNESS_STYLE: &'static str = "BRIGHTNESS_STYLE";
 
     #[must_use]
     pub fn borrowed(&self) -> Cow<'_, [ShaderConst]> {
@@ -90,6 +91,7 @@ impl ShaderConstants {
         self.constants[1].1 = f32::from(from.exponent).into();
         self.constants[2].1 = from.palette.colourer.into();
         self.constants[3].1 = f64::from(u32::from(from.palette.smooth_colour));
+        self.constants[4].1 = from.palette.brightness_style.into();
     }
 }
 
@@ -105,6 +107,8 @@ pub struct OverrideConstants {
     pub colourer: Colourer,
     /// Whether to use smooth colouring for the fractal render
     pub smooth_colouring: bool,
+    /// The brightness style used for rendering.
+    pub brightness_style: Modifier,
 }
 
 impl Default for ShaderConstants {
@@ -115,6 +119,7 @@ impl Default for ShaderConstants {
                 (Self::POWER_F, 2.0),
                 (Self::COLOURER, Colourer::Neon2.into()),
                 (Self::SMOOTH_COLOURING, u32::from(true).into()),
+                (Self::BRIGHTNESS_STYLE, Modifier::Standard.into()),
             ],
         }
     }
@@ -126,16 +131,8 @@ impl Default for OverrideConstants {
             exponent: PushExponent::default(),
             colourer: Colourer::Neon2,
             smooth_colouring: true,
+            brightness_style: Modifier::Standard,
         }
-    }
-}
-
-impl OverrideConstants {
-    #[allow(missing_docs)]
-    #[must_use]
-    pub fn with_colourer(mut self, colourer: Colourer) -> Self {
-        self.colourer = colourer;
-        self
     }
 }
 
@@ -153,6 +150,7 @@ impl From<&UiState> for OverrideConstants {
             exponent: state.exponent,
             colourer: state.palette.colourer,
             smooth_colouring: state.palette.smooth_colour,
+            brightness_style: state.palette.brightness_style,
         }
     }
 }

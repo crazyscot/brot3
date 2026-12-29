@@ -77,7 +77,6 @@ impl From<&UiState> for FragmentConstants {
             max_iter: state.max_iter,
             palette: state.palette.into(),
             inspector_point_pixel_address: WgslVec2::default(),
-            padding: 0,
         }
     }
 }
@@ -109,6 +108,7 @@ impl UiState {
                 consts.palette,
                 override_consts.colourer,
                 override_consts.smooth_colouring,
+                override_consts.brightness_style,
             ),
             exponent: override_consts.exponent,
             iteration_cull: consts.flags.contains(Flags::ITERATION_CULL),
@@ -644,7 +644,7 @@ mod conversion_tests {
     fn fragment_constants_from_uistate_with_distance_estimate_flag() {
         let mut state = test_ui_state();
         let palette = UIPalette {
-            brightness_style: Modifier::Filaments.into(),
+            brightness_style: Modifier::Filaments,
             ..UIPalette::default()
         };
         state.palette = palette;

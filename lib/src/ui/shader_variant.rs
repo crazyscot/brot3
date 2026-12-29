@@ -42,9 +42,7 @@ impl ShaderVariant {
     /// mode.
     #[must_use]
     pub fn from_ui_state_with_perturbation_mode(state: &UiState, perturbation_mode: bool) -> Self {
-        if state.algorithm != Algorithm::Mandelbrot
-            || state.exponent.typ.0 != NumericType::Integer
-            || state.palette.brightness_style == crate::data::Modifier::Filaments
+        if state.algorithm != Algorithm::Mandelbrot || state.exponent.typ.0 != NumericType::Integer
         {
             return Self::General;
         }
@@ -136,10 +134,13 @@ mod tests {
     }
 
     #[test]
-    fn picks_general_for_distance_estimate() {
+    fn picks_specialized_shader_for_distance_estimate() {
         let mut state = base_state();
         state.palette.brightness_style = crate::data::Modifier::Filaments;
-        assert_eq!(ShaderVariant::from_ui_state(&state), ShaderVariant::General);
+        assert_eq!(
+            ShaderVariant::from_ui_state(&state),
+            ShaderVariant::MandelbrotPowInt
+        );
     }
 
     #[test]
