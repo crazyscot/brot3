@@ -639,9 +639,11 @@ impl RenderPass {
         screen_descriptor: &egui_wgpu::ScreenDescriptor,
         ui_state: &UiState,
     ) -> bool {
-        for (id, delta) in &textures_delta.set {
-            self.ui_renderer
-                .update_texture(&ctx.device, &ctx.queue, *id, &delta[0]);
+        for (id, deltas) in &textures_delta.set {
+            for delta in deltas {
+                self.ui_renderer
+                    .update_texture(&ctx.device, &ctx.queue, *id, delta);
+            }
         }
 
         let mut encoder = ctx
