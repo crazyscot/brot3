@@ -8,6 +8,7 @@
 
 const DEBUG_FRACTAL: bool = false;
 
+use brot3_idl::Modifier;
 use dashu::base::Inverse;
 
 use crate::{CBig, wgsl::OverrideConstants};
@@ -100,6 +101,7 @@ pub fn render(
         ($expo:expr,$alg:ty) => {
             Runner {
                 frag: constants,
+                ovc: *override_consts,
                 algorithm: PhantomData::<$alg>,
                 consts: RunningConstants::perturbed_with(
                     c,
@@ -133,6 +135,7 @@ where
     E: Exponentiator,
 {
     frag: &'a FragmentConstants,
+    ovc: OverrideConstants,
     algorithm: PhantomData<F>,
     consts: RunningConstants<'a, E>,
 }
@@ -328,7 +331,7 @@ where
         let mut iters = 0;
         let mut vars = RunningVariables::default();
         F::prepare_vars(&self.consts, &mut vars);
-        if !self.frag.flags.contains(Flags::DISTANCE_ESTIMATE) {
+        if self.ovc.brightness_style != Modifier::Filaments {
             // Set to something other than Indeterminate to skip the calculation
             vars.boundary = BoundaryClass::DontCare;
         }
@@ -741,6 +744,7 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
 #[cfg(test)]
 #[cfg_attr(coverage_nightly, coverage(off))]
 mod tests {
+    use brot3_idl::Modifier;
     use const_default::ConstDefault as _;
     use pretty_assertions::assert_eq;
 
@@ -804,12 +808,17 @@ mod tests {
         let centre = vec2(-1.5, 0.0);
         let centre_big = make_bigcomplex!(centre.x, centre.y);
         let mut consts = FragmentConstants {
-            flags: (Flags::PERTURBATION_MODE | Flags::DISTANCE_ESTIMATE).into(),
+            flags: Flags::PERTURBATION_MODE.into(),
             viewport_translate: centre.into(),
             viewport_zoom: 1.0,
             viewport_size: Size::new(1000, 1000),
             buffer_size: Size::new(1, 1),
             max_iter: 1000,
+            ..Default::default()
+        };
+        let ovc = OverrideConstants {
+            algorithm: Algorithm::Mandelbrot,
+            brightness_style: Modifier::Filaments,
             ..Default::default()
         };
         let mut ref_points = Vec::new();
@@ -829,7 +838,7 @@ mod tests {
                 zoom = consts.viewport_zoom,
                 y = offset.y,
             );
-            let result = super::render(&consts, &OverrideConstants::default(), offset, &ref_points);
+            let result = super::render(&consts, &ovc, offset, &ref_points);
             println!("{result:?}");
             (*result.boundary == BoundaryClass::Close)
                 | (*result.boundary == BoundaryClass::VeryClose)

@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::{Error as LibError, ViewportZoom};
 use crate::{
     BigComplexExt as _, CBig, UVec2,
-    data::{Algorithm, Flags, FragmentConstants, Modifier, PushExponent, UIPalette},
+    data::{Algorithm, Flags, FragmentConstants, PushExponent, UIPalette},
     engine::NOMINAL_WINDOW_SIZE,
     util::Size,
     wgsl::OverrideConstants,
@@ -62,13 +62,10 @@ impl Default for UiState {
 
 impl From<&UiState> for FragmentConstants {
     fn from(state: &UiState) -> Self {
-        let dist_est_required = state.palette.brightness_style == Modifier::Filaments;
         Self {
             // caution; this flags value is overridden by Controller::fragment_constants() if we've
             // come that way
-            flags: (Flags::flag_if(state.iteration_cull, Flags::ITERATION_CULL)
-                | Flags::flag_if(dist_est_required, Flags::DISTANCE_ESTIMATE))
-            .into(),
+            flags: (Flags::flag_if(state.iteration_cull, Flags::ITERATION_CULL)).into(),
             viewport_translate: state.viewport_translate.as_vec2().into(),
             viewport_zoom: state.viewport_zoom.into(),
             viewport_size: state.viewport_size.into(),
@@ -570,7 +567,7 @@ mod conversion_tests {
     use glam::uvec2;
 
     use super::*;
-    use crate::{data::Modifier, make_bigcomplex};
+    use crate::make_bigcomplex;
 
     fn test_ui_state() -> UiState {
         UiState {
@@ -639,19 +636,6 @@ mod conversion_tests {
         let consts = FragmentConstants::from(&state);
 
         assert!(consts.flags.contains(Flags::ITERATION_CULL));
-    }
-
-    #[test]
-    fn fragment_constants_from_uistate_with_distance_estimate_flag() {
-        let mut state = test_ui_state();
-        let palette = UIPalette {
-            brightness_style: Modifier::Filaments,
-            ..UIPalette::default()
-        };
-        state.palette = palette;
-        let consts = FragmentConstants::from(&state);
-
-        assert!(consts.flags.contains(Flags::DISTANCE_ESTIMATE));
     }
 
     #[test]

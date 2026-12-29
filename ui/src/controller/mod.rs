@@ -15,7 +15,7 @@ use std::{
 use brot3_idl::PixelSpacing as _;
 use brot3_lib::{
     BigComplexExt, CBig,
-    data::{Flags, FragmentConstants, Modifier, PointResult},
+    data::{Flags, FragmentConstants, PointResult},
     ui::{Channel, ShaderKey, UiState as BrotUiState, ViewportZoom},
     wgsl::{ShaderConstants, shader_source_for},
 };
@@ -197,11 +197,7 @@ impl Controller {
         let flags = Flags::flag_if(reiterate || self.always_reiterate, Flags::NEEDS_REITERATE)
             | Flags::flag_if(self.inspector.active, Flags::INSPECTOR_ACTIVE)
             | Flags::flag_if(self.perturbation_mode, Flags::PERTURBATION_MODE)
-            | Flags::flag_if(self.state.iteration_cull, Flags::ITERATION_CULL)
-            | Flags::flag_if(
-                self.state.palette.brightness_style == Modifier::Filaments,
-                Flags::DISTANCE_ESTIMATE,
-            );
+            | Flags::flag_if(self.state.iteration_cull, Flags::ITERATION_CULL);
         FragmentConstants {
             flags: flags.into(),
             buffer_size: self.cache_size.into(),

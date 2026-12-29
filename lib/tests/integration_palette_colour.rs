@@ -57,18 +57,17 @@ fn palette_colourer_variants() {
 
 #[test]
 fn distance_estimate_flag_with_filaments_modifier() {
-    use brot3_lib::data::Flags;
-
     let mut state = test_ui_state();
     // Default has no filaments modifier
-    let consts = FragmentConstants::from(&state);
-    assert!(!consts.flags.contains(Flags::DISTANCE_ESTIMATE));
+    let consts = OverrideConstants::from(&state);
+    assert_ne!(consts.brightness_style, Modifier::Filaments);
 
     // Add filaments to brightness_style
     state.palette.brightness_style = Modifier::Filaments;
-    let consts = FragmentConstants::from(&state);
-    assert!(
-        consts.flags.contains(Flags::DISTANCE_ESTIMATE),
-        "Distance estimate should be enabled with Filaments brightness"
+    let consts = OverrideConstants::from(&state);
+    assert_eq!(
+        consts.brightness_style,
+        Modifier::Filaments,
+        "Brightness style should be Filaments"
     );
 }
