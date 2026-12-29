@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use brot3_idl::{Algorithm, Colourer, Modifier, PushExponent};
+use brot3_idl::{Algorithm, Colourer, Modifier, NumericType, PushExponent};
 use log::debug;
 
 use crate::ui::{ShaderKey, ShaderVariant, UiState};
@@ -23,10 +23,8 @@ const MAIN_CS: &str = include_str!("wgsl/main_cs.wgsl");
 const COLOUR_SHARED: &str = include_str!("wgsl/colour.wgsl");
 const COMPLEX_SHARED: &str = include_str!("wgsl/complex.wgsl");
 
-// Variants may become templated at some point with mods for different fractal types
-const VARIANT_GENERAL: &str = include_str!("wgsl/variant_general.wgsl");
-const VARIANT_MANDELBROT_POWI: &str = include_str!("wgsl/variant_mandelbrot_powi.wgsl");
-const VARIANT_MANDELBROT_POW2_DEEP: &str = include_str!("wgsl/variant_mandelbrot_powi.wgsl"); // TODO: becomes mandelbrot_pow2_deep.wgsl
+const VARIANT_STANDARD: &str = include_str!("wgsl/variant_standard.wgsl");
+const VARIANT_MANDELBROT_POW2_DEEP: &str = VARIANT_STANDARD; // TODO: becomes mandelbrot_pow2_deep.wgsl
 
 #[must_use]
 /// Assembles and returns the WGSL shader code for the given shader type and key.
@@ -38,8 +36,7 @@ pub fn shader_source_for(typ: ShaderType, key: ShaderKey) -> String {
         ShaderType::Fragment => MAIN_FS,
     };
     let variant_fragment = match variant {
-        ShaderVariant::General => VARIANT_GENERAL,
-        ShaderVariant::MandelbrotPowInt => VARIANT_MANDELBROT_POWI,
+        ShaderVariant::Standard => VARIANT_STANDARD,
         ShaderVariant::MandelbrotPow2Deep => VARIANT_MANDELBROT_POW2_DEEP,
     };
 
@@ -75,8 +72,8 @@ pub struct ShaderConstants {
 
 #[allow(missing_docs)]
 impl ShaderConstants {
-    pub const POWER_I: &'static str = "POWER_I";
     pub const POWER_F: &'static str = "POWER_F";
+    pub const INTEGER_POWER: &'static str = "INTEGER_POWER";
     pub const COLOURER: &'static str = "COLOURER";
     pub const SMOOTH_COLOURING: &'static str = "SMOOTH_COLOURING";
     pub const BRIGHTNESS_STYLE: &'static str = "BRIGHTNESS_STYLE";
@@ -89,7 +86,7 @@ impl ShaderConstants {
 
     pub fn update(&mut self, from: &UiState) {
         self.constants[0].1 = f32::from(from.exponent).into();
-        self.constants[1].1 = f32::from(from.exponent).into();
+        self.constants[1].1 = f64::from(u32::from(from.exponent.typ.0 == NumericType::Integer));
         self.constants[2].1 = from.palette.colourer.into();
         self.constants[3].1 = f64::from(u32::from(from.palette.smooth_colour));
         self.constants[4].1 = from.palette.brightness_style.into();
@@ -119,8 +116,8 @@ impl Default for ShaderConstants {
     fn default() -> Self {
         Self {
             constants: vec![
-                (Self::POWER_I, 2.0),
                 (Self::POWER_F, 2.0),
+                (Self::INTEGER_POWER, 1.0),
                 (Self::COLOURER, Colourer::Neon2.into()),
                 (Self::SMOOTH_COLOURING, u32::from(true).into()),
                 (Self::BRIGHTNESS_STYLE, Modifier::Standard.into()),
@@ -165,13 +162,37 @@ impl From<&UiState> for OverrideConstants {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use brot3_idl::Exponent;
+
+    #[test]
+    fn exponent_overrides_preserve_numeric_type() {
+        let mut state = UiState::default();
+        let mut constants = ShaderConstants::from(&state);
+
+        for (exponent, expected) in [
+            (Exponent::Integer(2), [2.0, 1.0]),
+            (Exponent::Real(2.0), [2.0, 0.0]),
+            (Exponent::Real(2.5), [2.5, 0.0]),
+            (Exponent::Integer(3), [3.0, 1.0]),
+        ] {
+            state.exponent = exponent.into();
+            constants.update(&state);
+            assert_eq!(
+                &constants.borrowed()[..2],
+                &[
+                    (ShaderConstants::POWER_F, expected[0]),
+                    (ShaderConstants::INTEGER_POWER, expected[1]),
+                ]
+            );
+        }
+    }
 
     #[test]
     fn test_fragment_shader() {
         let shader = shader_source_for(
             ShaderType::Fragment,
             ShaderKey {
-                variant: ShaderVariant::General,
+                variant: ShaderVariant::Standard,
             },
         );
         assert!(shader.contains("fn main_fs"));
@@ -186,7 +207,7 @@ mod tests {
         let shader = shader_source_for(
             ShaderType::Compute,
             ShaderKey {
-                variant: ShaderVariant::General,
+                variant: ShaderVariant::Standard,
             },
         );
         assert!(shader.contains("fn main_cs"));

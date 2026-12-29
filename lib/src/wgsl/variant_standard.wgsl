@@ -1,5 +1,4 @@
-// shader variant: mandelbrot_powi
-// this is the integer power shader path
+// Standard shader path for integer and real powers.
 
 const LOG2_LUT = array<f32, 21>(
     0.0,
@@ -38,12 +37,10 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     var prev_norm_sqr: f32;
     // BRIGHTNESS_STYLE == Modifier_Filaments => distance estimate is wanted
     var boundary = select(BoundaryClass_DontCare, BoundaryClass_Indeterminate, BRIGHTNESS_STYLE == Modifier_Filaments);
-    let dist_est_power = POWER_I - 1;
     var dz_dist = vec2<f32>(0.0, 0.0);
 
-
     // This block applies to pow=2 & standard Mandelbrot only
-    if (ALGORITHM == Algorithm_Mandelbrot && POWER_I == 2) {
+    if (INTEGER_POWER && ALGORITHM == Algorithm_Mandelbrot && POWER_F == 2.0) {
         // SHORT CUT: Points within the cardioid or period-2 bulb.
         let cr14 = c.x - 0.25;
         let im2 = c.y * c.y;
@@ -57,12 +54,20 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
         z = pre_modify_point(z);
         prev_z = z;
         prev_norm_sqr = norm_sqr;
-        z = c_powi(z, POWER_I);
+        if (INTEGER_POWER) {
+            z = c_powi(z, u32(POWER_F));
+        } else {
+            z = c_powf(z, POWER_F);
+        }
         z = post_modify_point(z, iter);
         z = z + c;
 
         if boundary == BoundaryClass_Indeterminate {
-            dz_dist = POWER_F * c_mul(c_powi(prev_z, dist_est_power), dz_dist) + vec2<f32>(1.0, 0.0);
+            if (INTEGER_POWER) {
+                dz_dist = POWER_F * c_mul(c_powi(prev_z, u32(POWER_F) - 1u), dz_dist) + vec2<f32>(1.0, 0.0);
+            } else {
+                dz_dist = POWER_F * c_mul(c_powf(prev_z, POWER_F - 1.0), dz_dist) + vec2<f32>(1.0, 0.0);
+            }
             if (any_inf(dz_dist)) {
                 boundary = BoundaryClass_VeryClose;
             }
@@ -93,10 +98,11 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     // by the logarithm of a power law,
     // z.norm().log() === z.norm_sqr().log() * 0.5
     var log_term = log2(log2(norm_sqr) * 0.5);
-    if (POWER_I <= 20) {
-        log_term /= LOG2_LUT[POWER_I];
+    if (INTEGER_POWER && POWER_F <= 20.0) {
+        // Override expressions can be evaluated before dead branches are removed.
+        log_term /= LOG2_LUT[min(u32(POWER_F), 20u)];
     } else {
-        log_term /= log2(f32(POWER_I));
+        log_term /= log2(POWER_F);
     }
     let iter_fraction = 1.0 + ESCAPE_THRESHOLD_LOGLOG2 - log_term;
     if ((constants.flags.bits & FLAG_ITERATION_CULL) != 0u) {

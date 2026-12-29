@@ -2,9 +2,133 @@
 
 use std::{path::Path, time::Instant};
 
+use brot3_idl::{Exponent, Modifier};
 use brot3_lib::{data::FragmentConstants, ui::UiState};
 use brot3_ui::compute::ComputeController;
 use glam::uvec2;
+
+const TEST_EXPONENTS: [Exponent; 8] = [
+    Exponent::Integer(2),
+    Exponent::Integer(3),
+    Exponent::Integer(20),
+    Exponent::Integer(21),
+    Exponent::Real(0.5),
+    Exponent::Real(2.0),
+    Exponent::Real(2.5),
+    Exponent::Real(21.5),
+];
+
+fn skip_gpu_in_ci() -> bool {
+    let skip = std::env::var("CI").as_deref() == Ok("true");
+    if skip {
+        eprintln!("Skipping GPU test because CI=true");
+    }
+    skip
+}
+
+#[test]
+fn merged_shader_power_modes() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3_lib::wgsl::ShaderConstants;
+
+    if skip_gpu_in_ci() {
+        return Ok(());
+    }
+
+    let size = uvec2(64, 48);
+    for exponent in TEST_EXPONENTS {
+        for brightness in [Modifier::Standard, Modifier::Filaments] {
+            let mut state = UiState {
+                exponent: exponent.into(),
+                viewport_size: size,
+                ..UiState::default()
+            };
+            state.palette.brightness_style = brightness;
+            let constants = FragmentConstants::from(&state);
+            let shader_constants = ShaderConstants::from(&state);
+            let mut controller =
+                ComputeController::new(size, 1, (&state).into(), &shader_constants)?;
+            let mut rendered = false;
+            let _timings = controller.run(constants, size.extend(1), 1, &[], |rgba| {
+                assert_eq!(rgba.len(), (size.x * size.y * 4) as usize);
+                rendered = true;
+                Ok(())
+            })?;
+            assert!(rendered, "{exponent:?}, {brightness:?}");
+        }
+    }
+    Ok(())
+}
+
+#[test]
+fn merged_fragment_shader_power_modes() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3_lib::wgsl::{ShaderConstants, ShaderType, shader_source_for};
+
+    if skip_gpu_in_ci() {
+        return Ok(());
+    }
+
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let adapter = futures::executor::block_on(
+        instance.request_adapter(&wgpu::RequestAdapterOptions::default()),
+    )?;
+    let (device, _queue) =
+        futures::executor::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            required_features: wgpu::Features::IMMEDIATES,
+            required_limits: wgpu::Limits {
+                max_immediate_size: 128,
+                ..Default::default()
+            },
+            ..Default::default()
+        }))?;
+    let state = UiState::default();
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(
+            shader_source_for(ShaderType::Fragment, (&state).into()).into(),
+        ),
+    });
+
+    for exponent in TEST_EXPONENTS {
+        for brightness in [Modifier::Standard, Modifier::Filaments] {
+            let mut state = UiState {
+                exponent: exponent.into(),
+                ..UiState::default()
+            };
+            state.palette.brightness_style = brightness;
+            let constants = ShaderConstants::from(&state);
+            let _pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: None,
+                layout: None,
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("main_vs"),
+                    buffers: &[],
+                    compilation_options: wgpu::PipelineCompilationOptions::default(),
+                },
+                primitive: wgpu::PrimitiveState::default(),
+                depth_stencil: None,
+                multisample: wgpu::MultisampleState::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some("main_fs"),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: wgpu::TextureFormat::Rgba8Unorm,
+                        blend: None,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                    compilation_options: wgpu::PipelineCompilationOptions {
+                        constants: &constants.borrowed(),
+                        ..Default::default()
+                    },
+                }),
+                multiview_mask: None,
+                cache: None,
+            });
+        }
+    }
+    Ok(())
+}
 
 #[test]
 #[ignore = "This is a performance test, not a correctness test."]

@@ -21,9 +21,8 @@ use super::UiState;
 #[allow(missing_docs)]
 /// Represents the different shader variants available for rendering
 pub enum ShaderVariant {
-    General,
     #[default]
-    MandelbrotPowInt,
+    Standard,
     MandelbrotPow2Deep,
 }
 
@@ -41,13 +40,10 @@ impl ShaderVariant {
     /// mode.
     #[must_use]
     pub fn from_ui_state_with_perturbation_mode(state: &UiState, perturbation_mode: bool) -> Self {
-        if state.exponent.typ.0 != NumericType::Integer {
-            return Self::General;
-        }
-        if perturbation_mode {
+        if state.exponent.typ.0 == NumericType::Integer && perturbation_mode {
             Self::MandelbrotPow2Deep
         } else {
-            Self::MandelbrotPowInt
+            Self::Standard
         }
     }
 }
@@ -79,29 +75,36 @@ mod tests {
     }
 
     #[test]
-    fn picks_general_for_non_integer_powers() {
+    fn picks_standard_for_non_integer_powers() {
         let mut state = base_state();
         state.exponent = PushExponent::try_from(3.1).unwrap();
-        assert_eq!(ShaderVariant::from_ui_state(&state), ShaderVariant::General);
-    }
-
-    #[test]
-    fn picks_powi_for_general_for_integer_powers() {
-        let mut state = base_state();
-        state.exponent = PushExponent::try_from(3).unwrap();
         assert_eq!(
             ShaderVariant::from_ui_state(&state),
-            ShaderVariant::MandelbrotPowInt
+            ShaderVariant::Standard
+        );
+        assert_eq!(
+            ShaderVariant::from_ui_state_with_perturbation_mode(&state, true),
+            ShaderVariant::Standard
         );
     }
 
     #[test]
-    fn picks_specialized_shader_for_float_two() {
+    fn picks_standard_for_integer_powers() {
         let mut state = base_state();
-        state.exponent = PushExponent::try_from(2.0_f32).unwrap();
+        state.exponent = PushExponent::try_from(3).unwrap();
         assert_eq!(
             ShaderVariant::from_ui_state(&state),
-            ShaderVariant::MandelbrotPowInt
+            ShaderVariant::Standard
+        );
+    }
+
+    #[test]
+    fn picks_standard_for_float_two() {
+        let mut state = base_state();
+        state.exponent = brot3_idl::Exponent::Real(2.0).into();
+        assert_eq!(
+            ShaderVariant::from_ui_state(&state),
+            ShaderVariant::Standard
         );
     }
 
@@ -110,7 +113,7 @@ mod tests {
         let state = base_state();
         assert_eq!(
             ShaderVariant::from_ui_state(&state),
-            ShaderVariant::MandelbrotPowInt
+            ShaderVariant::Standard
         );
     }
 
@@ -130,7 +133,7 @@ mod tests {
         state.palette.brightness_style = crate::data::Modifier::Filaments;
         assert_eq!(
             ShaderVariant::from_ui_state(&state),
-            ShaderVariant::MandelbrotPowInt
+            ShaderVariant::Standard
         );
     }
 

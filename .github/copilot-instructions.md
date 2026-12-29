@@ -37,7 +37,9 @@ Use `cargo llvm-cov -p brot3-lib --all-features --doctests --lcov --output-path 
 
 #### Tests in the UI crate
 
-The only explicit UI-side test is an ignored compute-shader performance test: `cargo test -p brot3-ui --test compute_shader -- --ignored`.
+The UI GPU correctness tests run locally with `cargo test -p brot3-ui --test compute_shader merged_`. They require a GPU with immediate constants support and skip their GPU work when `CI=true`.
+
+The compute-shader performance test remains ignored: `cargo test -p brot3-ui --test compute_shader -- --ignored`.
 
 ### Linter checks
 

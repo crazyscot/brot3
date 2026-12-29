@@ -18,8 +18,8 @@ struct VertexOutput {
 
 var<immediate> constants: FragmentConstants;
 // Additional constants treated as pipeline overrides
-override POWER_I: u32 = 2u;
 override POWER_F: f32 = 2.0;
+override INTEGER_POWER: bool = true;
 override COLOURER: u32 = Colourer_Neon2;
 override SMOOTH_COLOURING: bool = true;
 override BRIGHTNESS_STYLE: u32 = Modifier_Standard;

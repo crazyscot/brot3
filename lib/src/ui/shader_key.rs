@@ -87,17 +87,13 @@ mod tests {
     #[test]
     fn round_trip() {
         let k1 = ShaderKey {
-            variant: ShaderVariant::MandelbrotPowInt,
+            variant: ShaderVariant::Standard,
         };
         let k2 = ShaderKey {
             variant: ShaderVariant::MandelbrotPow2Deep,
         };
-        let k3 = ShaderKey {
-            variant: ShaderVariant::General,
-        };
         assert_ne!(k1, k2);
-        assert_ne!(k1, k3);
-        for k in [k1, k2, k3] {
+        for k in [k1, k2] {
             let u: usize = k.into();
             let str = format!("{k}");
             let rev = ShaderKey::from(u);
