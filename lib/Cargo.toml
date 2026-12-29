@@ -24,11 +24,6 @@ harness = false
 name = "criterion"
 harness = false
 
-[features]
-default = []
-## Emulate push constants. Useful if the GPU does not support PUSH_CONSTANTS.
-emulate_constants = []
-
 [dependencies]
 brot3-idl = { workspace = true }
 const-default = { workspace = true }
