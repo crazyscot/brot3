@@ -2,10 +2,10 @@
 
 ## Build, test, and lint commands
 
-- Run the app locally only with explicit non-GUI arguments: `cargo run --locked -p brot3-ui --bin brot3 -- <arguments>`. Do not run the app without arguments, as that opens GUI mode. This restriction applies to any direct invocation of the brot3 binary, including in scripts and CI steps
-  - For headless render mode, pass at minimum `--input <state_file> --output <output.png>`. Example: `cargo run --locked -p brot3-ui --bin brot3 -- --input state.json --output out.png`.
+- Run the app locally only with explicit non-GUI arguments: `cargo run --locked --bin brot3 -- <arguments>`. Do not run the app without arguments, as that opens GUI mode. This restriction applies to any direct invocation of the brot3 binary, including in scripts and CI steps
+  - For headless render mode, pass at minimum `--input <state_file> --output <output.png>`. Example: `cargo run --locked --bin brot3 -- --input state.json --output out.png`.
   - Example state files can be found in the `data/` directory.
-- Build the release binary with `cargo build --locked --release -p brot3-ui --bin brot3`.
+- Build the release binary with `cargo build --locked --release --bin brot3`.
 - `cargo xtask ...` is available via the alias in `.cargo/config.toml`. Do not concern yourself with these unless explicitly asked to.
 
 ### Running tests
@@ -35,9 +35,9 @@ Use `cargo llvm-cov -p brot3-lib --all-features --doctests --lcov --output-path 
 
 #### Tests in the UI crate
 
-The UI GPU correctness tests run locally with `cargo test -p brot3-ui --test compute_shader merged_`. They require a GPU with immediate constants support and skip their GPU work when `CI=true`.
+The UI GPU correctness tests run locally with `cargo test -p brot3 --test compute_shader merged_`. They require a GPU with immediate constants support and skip their GPU work when `CI=true`.
 
-The compute-shader performance test remains ignored: `cargo test -p brot3-ui --test compute_shader -- --ignored`.
+The compute-shader performance test remains ignored: `cargo test -p brot3 --test compute_shader -- --ignored`.
 
 ### Linter checks
 
@@ -53,8 +53,8 @@ If `cargo-machete`, `cargo-shear` or `cargo-deny` are not installed and the user
 - `typos`
 
 #### Clippy
-- `cargo clippy --locked --no-deps -p brot3-lib -p brot3-ui --no-default-features`
-- `cargo clippy --locked --no-deps -p brot3-lib -p brot3-ui -F ui -F hot-reload-shader`
+- `cargo clippy --locked --no-deps -p brot3-lib -p brot3 --no-default-features`
+- `cargo clippy --locked --no-deps -p brot3-lib -p brot3 -F ui -F hot-reload-shader`
 
 #### Unused dependencies
 

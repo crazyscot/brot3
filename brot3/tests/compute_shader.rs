@@ -2,9 +2,9 @@
 
 use std::{path::Path, time::Instant};
 
+use brot3::compute::ComputeController;
 use brot3_idl::{Exponent, Modifier};
 use brot3_lib::{data::FragmentConstants, ui::UiState};
-use brot3_ui::compute::ComputeController;
 use glam::uvec2;
 
 const TEST_EXPONENTS: [Exponent; 8] = [
@@ -168,7 +168,7 @@ fn compute_shader_test() -> Result<(), Box<dyn std::error::Error>> {
     // Tune the workload & dispatch size to suit.
 
     let start = Instant::now();
-    brot3_ui::write_png(
+    brot3::write_png(
         Path::new("compute_test_output.png"),
         &state,
         &frame_data,

@@ -1,8 +1,8 @@
 [workspace]
-members = ["easy-shader-runner", "idl", "lib", "ui", "xtask"]
+members = ["brot3", "easy-shader-runner", "idl", "lib", "xtask"]
 resolver = "2"
 # Don't default-build easy-shader-runner (UI pulls it in with non-default features)
-default-members = ["idl", "lib", "ui"]
+default-members = ["idl", "lib", "brot3"]
 
 [workspace.package]
 version = "3.99.0-pre"

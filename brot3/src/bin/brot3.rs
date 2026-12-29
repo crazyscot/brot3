@@ -16,7 +16,7 @@ fn main() -> ExitCode {
         let _ = unsafe { AttachConsole(ATTACH_PARENT_PROCESS) };
     }
 
-    if let Err(e) = brot3_ui::main() {
+    if let Err(e) = brot3::main() {
         eprintln!("{e}");
         return ExitCode::FAILURE;
     }

@@ -15,7 +15,7 @@ use debian::DebPackageMeta;
 
 static DEBIAN_ARGS: DebPackageMeta = DebPackageMeta {
     deb_name: "brot3",
-    package_crate: "brot3-ui",
+    package_crate: "brot3",
     package_dir: "ui",
     deb_fullname: "Ross Younger",
     deb_email: "ross@crazyscot.com",

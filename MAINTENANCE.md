@@ -39,7 +39,7 @@ Debian package:
 
 AppImage, osx, alternative Debian:
 
-- `cargo bundle -b brot3 -p brot3-ui -f <TYPE> -r --no-default-features`
+- `cargo bundle -b brot3 -p brot3 -f <TYPE> -r --no-default-features`
 
 Note that the OSX packages are lightly processed to turn them into clickable app images; refer to the relevant section of .github/workflows/build.yml .
 

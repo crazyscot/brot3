@@ -351,6 +351,40 @@ dependencies = [
 ]
 
 [[package]]
+name = "brot3"
+version = "3.99.0-pre"
+dependencies = [
+ "average",
+ "brot3-idl",
+ "brot3-lib",
+ "bytemuck",
+ "clap",
+ "derive_more 2.1.1",
+ "dirs",
+ "easy-cast 0.7.1",
+ "easy-shader-runner",
+ "egui_extras",
+ "env_logger",
+ "futures",
+ "futures-channel",
+ "glam",
+ "image",
+ "itertools 0.15.0",
+ "jiff",
+ "log",
+ "mimalloc",
+ "png",
+ "rfd",
+ "scopeguard",
+ "serde_json",
+ "strum 0.28.0",
+ "thiserror 2.0.27",
+ "tokio",
+ "wgpu",
+ "windows",
+]
+
+[[package]]
 name = "brot3-idl"
 version = "3.99.0-pre"
 dependencies = [
@@ -399,40 +433,6 @@ dependencies = [
  "serde_json",
  "strum 0.28.0",
  "thiserror 2.0.27",
-]
-
-[[package]]
-name = "brot3-ui"
-version = "3.99.0-pre"
-dependencies = [
- "average",
- "brot3-idl",
- "brot3-lib",
- "bytemuck",
- "clap",
- "derive_more 2.1.1",
- "dirs",
- "easy-cast 0.7.1",
- "easy-shader-runner",
- "egui_extras",
- "env_logger",
- "futures",
- "futures-channel",
- "glam",
- "image",
- "itertools 0.15.0",
- "jiff",
- "log",
- "mimalloc",
- "png",
- "rfd",
- "scopeguard",
- "serde_json",
- "strum 0.28.0",
- "thiserror 2.0.27",
- "tokio",
- "wgpu",
- "windows",
 ]
 
 [[package]]
