@@ -43,7 +43,7 @@ jobs:
           # N.B. the cargo-deny-action container image installs 1.85.0 by default
 
   coverage:
-    name: coverage (selected)
+    name: coverage
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:

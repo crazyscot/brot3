@@ -100,8 +100,6 @@ jobs:
       # Is the binary upload raw ? (Mac binaries need to be wrapped into the app package format.)
       RAW_OR_BINARY_MARKER: ${{ matrix.platform == 'mac' && '-raw' || '-binary' }}
       RAW_OR_EMPTY_MARKER: ${{ matrix.platform == 'mac' && '-raw' || '' }}
-      # Downloaded artifact from an earlier job - set up by download-artifact action
-      BROT3_PREBUILD_SHADERS_DIR: ${{ github.workspace }}/.temp/prebuilt-shader
     steps:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # 6.0.1
       - name: Install toolchain
@@ -130,15 +128,22 @@ jobs:
         # We need to run this to get the version file, so we can feed that to build-binary...
         # CAUTION: This cargo invocation must match that used by the build-binary step.
         run: cargo build --release --bin brot3 --locked --package brot3 --verbose
+        env:
+          # For the build script to write to
+          BROT3_BUILD_METADATA_DIR: ${{ runner.temp }}/build-metadata
+
       - name: extract version
         id: version
         shell: python
         run: |
           import os
-          with open('./target/release/brot3.build-version.txt', 'r') as f:
+          with open(os.environ['BROT3_BUILD_METADATA_DIR'] + '/brot3.build-version.txt', 'r') as f:
             version = f.read().strip()
           with open(os.environ['GITHUB_OUTPUT'], 'a') as f:
             f.write(f'version={version}')
+        env:
+          BROT3_BUILD_METADATA_DIR: ${{ runner.temp }}/build-metadata
+
       - name: build binary package
         uses: taiki-e/upload-rust-binary-action@f0d45ae91ee7b8ee928de7a9d04d893a08bcbec6 # v1.32.2
         id: build-binary
@@ -249,7 +254,7 @@ jobs:
 
   ui-variants:
     # These builds are not shipped, but confirming that they haven't broken is valuable.
-    # This is a separate build due to its size. (The hot-reload-shader feature flag pulls in spirv-tools.)
+    # This is a separate build due to its size.
     runs-on: ubuntu-26.04
     timeout-minutes: 30
     steps:
@@ -258,8 +263,5 @@ jobs:
         with:
           save-if: ${{ inputs.save_cache && github.ref_type != 'tag' }}
       # As these builds are not shipped, build as debug builds for speed.
-      # no-default-features means we don't build librustc_codegen_spirv.
-      # We don't even need to install the spirv-tools deb in this runner instance, as we don't run them (not right now,
-      # but maybe unit tests in future? If so, use the artifact from shader_builder.)
       - name: build (headless)
         run: cargo build --bin brot3 --locked --package brot3 --verbose --no-default-features

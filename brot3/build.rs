@@ -62,7 +62,7 @@ fn process_version_string() {
     println!("cargo:rustc-env=BROT3_VERSION_STRING={ver}");
     // access the result via env! or option_env!
     if running_in_ci {
-        println!("cargo:warning=This is version {ver}");
+        println!("cargo:warning=Using autoversion {ver}");
     }
 
     // Force a rerun on change of branch or on commit
@@ -70,20 +70,40 @@ fn process_version_string() {
     // TRAP: In the past, you could not use an absolute path with cargo:rerun-if-changed.
     // TRAP: Don't pretty-print a PathBuf here, you get quotes with it: cargo doesn't dequote, so it
     // will be always-dirty.
-    let top_level = PathBuf::from("..");
-    let index = top_level.clone().join(".git").join("index");
-    println!("cargo:rerun-if-changed={}", index.display());
-    let head = top_level.clone().join(".git").join("HEAD");
-    println!("cargo:rerun-if-changed={}", head.display());
+    if let Some(git_dir) = git_repo_dir()
+        && !git_dir.is_empty()
+    {
+        let git_dir = PathBuf::from(git_dir);
+        let index = git_dir.clone().join("index");
+        println!("cargo:rerun-if-changed={}", index.display());
+        let head = git_dir.join("HEAD");
+        println!("cargo:rerun-if-changed={}", head.display());
+    } else {
+        println!(
+            "cargo:warning=Git repo dir could not be determined, cannot track changes to index or HEAD"
+        );
+    }
 
-    if running_in_ci {
-        // Put the string somewhere CI can read it.. CAUTION: Hard wired path
-        let outfile = top_level
-            .clone()
-            .join("target")
-            .join(std::env::var("PROFILE").expect("PROFILE is required"))
-            .join("brot3.build-version.txt");
-        std::fs::write(outfile, ver).unwrap();
+    #[allow(
+        clippy::unnecessary_debug_formatting,
+        reason = "debug formatting is precisely what I want here, TYVM"
+    )]
+    if let Some(build_meta_dir) = env::var_os("BROT3_BUILD_METADATA_DIR") {
+        // Assume we have a git checkout when running in CI
+        let top_level =
+            PathBuf::from(git_top_level().expect("Failed to determine git top level directory"));
+        assert!(
+            top_level.is_dir(),
+            "Git top level {top_level:?} is not a directory"
+        );
+        // Put the string wherever CI asked us to put it
+        let build_meta_dir = PathBuf::from(build_meta_dir);
+        if !build_meta_dir.is_dir() {
+            std::fs::create_dir_all(&build_meta_dir)
+                .expect("Failed to create build metadata directory");
+        }
+        let outfile = build_meta_dir.join("brot3.build-version.txt");
+        std::fs::write(outfile, ver).expect("Failed to write build version file");
     }
 }
 
@@ -112,4 +132,12 @@ fn git_is_dirty() -> Option<bool> {
 
 fn git_describe() -> Option<String> {
     git_command(&["describe", "--always"])
+}
+
+fn git_repo_dir() -> Option<String> {
+    git_command(&["rev-parse", "--git-dir"])
+}
+
+fn git_top_level() -> Option<String> {
+    git_command(&["rev-parse", "--show-toplevel"])
 }
