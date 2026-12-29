@@ -14,13 +14,14 @@ Each fragment in the final WGSL serves a separate purpose (fractal algorithm, co
 
 ### Crate structure
 
-- idl (`brot3-idl`): Data definitions shared between Rust and WGSL
-- lib (`brot3-lib`): Fractal implementations. This crate includes all the WGSL code fragments that don't live in idl.
-- ui (`brot3`): GUI and command-line interface
+- brot3: GUI and command-line application, fractal engine, state, and shared Rust/WGSL data definitions.
+  - `src/app`: application entrypoints, GUI, compute rendering, and image export
+  - `src/data`: shared Rust/WGSL data definitions
+  - `src/engine`, `src/maths`, `src/state`, `src/shader`, and `src/util`: engine and supporting modules
 - easy-shader-runner: Framework for running shader with winit/egui/wgpu (includes a lot of SPIR-V specific logic that is no longer used)
 - xtask: Miscellaneous build helpers
 
-`brot3` has two top-level execution paths in `ui/src/lib.rs`: GUI mode and headless render mode. GUI mode instantiates `controller::Controller`, which derives `FragmentConstants` from `UiState` each frame and hands them to `easy-shader-runner`; headless mode builds a `UiState` from command-line arguments and/or a saved `UiState` (command-line values take precedence), computes perturbation reference points when the resulting `UiState` has perturbation enabled and no stored reference point is present, renders via CPU or compute shader, and writes a PNG.
+`brot3` has two top-level execution paths in `brot3/src/app/ui_main.rs`: GUI mode and headless render mode. GUI mode instantiates `controller::Controller`, which derives `FragmentConstants` from `UiState` each frame and hands them to `easy-shader-runner`; headless mode currently loads a saved `UiState`, computes perturbation reference points when its zoom requires them, renders via CPU or compute shader, and writes a PNG. Command-line-only rendering and precedence over saved fractal parameters remain intended behavior, not yet implemented.
 
 ### Save file formats
 
@@ -37,7 +38,7 @@ These are enforced by the pre-commit hook, which is `scripts/pre-commit`.
 
 ## Code standards
 
-Code in `brot3-lib` is generally expected to have unit tests.
+Engine and shared-state code in `brot3` is generally expected to have unit tests.
 All unit tests must pass (`cargo nextest run`).
 
 Coverage tracking is enabled but not enforced. `scripts/coverage` runs coverage analysis.
@@ -46,6 +47,6 @@ CI performs a more thorough set of checks including `cargo shear`, `cargo machet
 
 ### Key conventions
 
-- Treat `brot3_lib::ui::UiState` as the canonical saveable/user-facing state. The JSON save format is `UiStateSaveFile`, and PNG exports embed the same state in a `uistate` text chunk so `UiState::load_magic` can load either JSON files or PNGs with embedded state.
+- Treat `brot3::state::UiState` as the canonical saveable/user-facing state. The JSON save format is `UiStateSaveFile`, and PNG exports embed the same state in a `uistate` text chunk so `UiState::load_magic` can load either JSON files or PNGs with embedded state.
 - When adding data that both the UI and shader need, prefer to extend the shared types instead of creating parallel UI-only representations. If a UI-only representation is required, state the reason in the response and do not implement it unless the user explicitly approves.
-- Tests are concentrated in `brot3-lib`. If you change engine logic, shared data layouts, zoom/state serialization, or colour math, add or update lib tests rather than relying on UI coverage.
+- If you change engine logic, shared data layouts, zoom/state serialization, or colour math, add or update engine and state tests rather than relying on UI coverage.

@@ -16,26 +16,26 @@
 
 #### Running with nextest (only if prerequisites check passes)
 
-- Run the engine/unit-test suite with `cargo nextest run -p brot3-lib`.
-- Run a single lib test with `cargo nextest run -p brot3-lib 'test(~round_trip_basic)'` (replace `round_trip_basic` with a nextest filter expression such as `test(~substring)` or `test(/regex/)`; see `cargo nextest run --help` for filter syntax).
+- Run the package test suite with `cargo nextest run -p brot3`.
+- Run a single test with `cargo nextest run -p brot3 -E 'test(~round_trip_basic)'` (replace `round_trip_basic` with a nextest filter expression such as `test(~substring)` or `test(/regex/)`; see `cargo nextest run --help` for filter syntax).
 
 #### Running with cargo test (ignore unless prerequisites check fails)
 
-- Run the engine/unit-test suite with `cargo test -p brot3-lib`.
-- Run a single lib test with `cargo test -p brot3-lib round_trip_basic`.
+- Run the package test suite with `cargo test -p brot3`.
+- Run a single test with `cargo test -p brot3 round_trip_basic`.
 
 #### Test coverage
 
-Coverage is tracked for `brot3-lib`.
+Coverage is tracked for the engine and shared modules in `brot3`.
 If `cargo llvm-cov` is not installed and the user explicitly asks you to install missing tools, install it with `cargo install cargo-llvm-cov` first.
 
 Use the `scripts/coverage` script when running inside the repo locally.
 
-Use `cargo llvm-cov -p brot3-lib --all-features --doctests --lcov --output-path lcov.info --locked` only when the script is unavailable or when you need a specific output path.
+Use `cargo llvm-cov -p brot3 --all-features --doctests --ignore-filename-regex 'brot3/src/(app|bin)/' --lcov --output-path lcov.info --locked` only when the script is unavailable or when you need a specific output path.
 
-#### Tests in the UI crate
+#### GPU tests
 
-The UI GPU correctness tests run locally with `cargo test -p brot3 --test compute_shader merged_`. They require a GPU with immediate constants support and skip their GPU work when `CI=true`.
+The GPU correctness tests include `cargo test -p brot3 --test compute_shader merged_` and the `compute_controller_emits_non_black_gpu_output` unit test. They require a GPU with immediate constants support and skip their GPU work when `CI=true`.
 
 The compute-shader performance test remains ignored: `cargo test -p brot3 --test compute_shader -- --ignored`.
 
@@ -53,8 +53,8 @@ If `cargo-machete`, `cargo-shear` or `cargo-deny` are not installed and the user
 - `typos`
 
 #### Clippy
-- `cargo clippy --locked --no-deps -p brot3-lib -p brot3 --no-default-features`
-- `cargo clippy --locked --no-deps -p brot3-lib -p brot3 -F ui -F hot-reload-shader`
+- `cargo clippy --locked --no-deps -p brot3 --no-default-features`
+- `cargo clippy --locked --no-deps -p brot3 -F ui`
 
 #### Unused dependencies
 

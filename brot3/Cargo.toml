@@ -2,8 +2,10 @@
 name = "brot3"
 version.workspace = true
 authors.workspace = true
+categories.workspace = true
 default-run = "brot3"
 edition.workspace = true
+keywords.workspace = true
 license.workspace = true
 publish = false
 description = "Interactive fractal explorer"
@@ -11,11 +13,13 @@ description = "Interactive fractal explorer"
 [[bin]]
 name = "brot3"
 
-[lib]
-test = false
-doc = false
-doctest = false
-bench = false
+[[bench]]
+name = "cycles"
+harness = false
+
+[[bench]]
+name = "criterion"
+harness = false
 
 [features]
 default = ["ui"]
@@ -29,31 +33,42 @@ ui = [
 ]
 
 [dependencies]
-# We need all features from brot3-lib so that the inspector works correctly
-brot3-idl = { workspace = true }
-brot3-lib = { workspace = true }
-bytemuck = { workspace = true }
+abels-complex = { workspace = true, features = ["std", "glam"] }
+bitflags = { workspace = true, features = ["bytemuck"] }
+bytemuck = { workspace = true, features = ["derive"] }
 clap = { workspace = true, features = ["derive", "wrap_help"] }
-derive_more = { workspace = true, default-features = false, features = ["debug"] }
+const-default.workspace = true
+dashu = { workspace = true, features = ["serde"] }
+dashu-cmplx = { workspace = true, features = ["serde"] }
+dashu-float.workspace = true
+derive_more = { workspace = true, default-features = false, features = ["debug", "display", "eq"] }
 dirs = { workspace = true, optional = true }
-easy-cast = { workspace = true, features = ["std"] }
+document-features.workspace = true
+easy-cast = { workspace = true, features = ["std", "libm"] }
 easy-shader-runner = { workspace = true, default-features = false, optional = true }
 egui_extras = { workspace = true, features = ["image"], optional = true }
 env_logger = { workspace = true }
+float_eq.workspace = true
 futures = { workspace = true, features = ["executor"] }
 futures-channel = { workspace = true }
-glam = { workspace = true }
+glam = { workspace = true, features = ["std", "bytemuck"] }
 # image is indirectly used, for unpicking PNGs
 image = { workspace = true, features = ["png"] }
+internment.workspace = true
 itertools = { workspace = true }
 jiff = { workspace = true, optional = true }
 log = { workspace = true }
 mimalloc = { workspace = true }
+my-wgsl.workspace = true
+num-traits.workspace = true
+paste.workspace = true
 png = { workspace = true }
+rayon.workspace = true
 rfd = { workspace = true, optional = true }
 scopeguard = { workspace = true, optional = true }
+serde = { workspace = true, features = ["derive"] }
 serde_json.workspace = true
-strum = { workspace = true, features = ["std"] }
+strum = { workspace = true, features = ["std", "derive"] }
 thiserror.workspace = true
 tokio = { workspace = true, features = ["macros", "rt", "rt-multi-thread"] }
 wgpu = { workspace = true, default-features = false, features = ["wgsl"] }
@@ -62,7 +77,12 @@ wgpu = { workspace = true, default-features = false, features = ["wgsl"] }
 windows = { workspace = true, features = ["Win32_System_Console"] }
 
 [dev-dependencies]
+assert_matches.workspace = true
 average = { workspace = true }
+criterion = { workspace = true, features = ["html_reports"] }
+gungraun.workspace = true
+naga.workspace = true
+pretty_assertions.workspace = true
 
 [lints]
 workspace = true

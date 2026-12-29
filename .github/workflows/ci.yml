@@ -62,7 +62,7 @@ jobs:
       - name: Run selected package tests with coverage analysis
         run:
           # Note that we do NOT run +nightly here, as we installed an explicit nightly version above.
-          cargo llvm-cov -p brot3-lib --all-features --doctests --lcov --output-path lcov.info --locked
+          cargo llvm-cov -p brot3 --all-features --doctests --ignore-filename-regex 'brot3/src/(app|bin)/' --lcov --output-path lcov.info --locked
       - name: Upload coverage artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

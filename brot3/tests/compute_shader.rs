@@ -3,8 +3,8 @@
 use std::{path::Path, time::Instant};
 
 use brot3::compute::ComputeController;
-use brot3_idl::{Exponent, Modifier};
-use brot3_lib::{data::FragmentConstants, ui::UiState};
+use brot3::data::{Exponent, Modifier};
+use brot3::{data::FragmentConstants, state::UiState};
 use glam::uvec2;
 
 const TEST_EXPONENTS: [Exponent; 8] = [
@@ -28,7 +28,7 @@ fn skip_gpu_in_ci() -> bool {
 
 #[test]
 fn merged_shader_power_modes() -> Result<(), Box<dyn std::error::Error>> {
-    use brot3_lib::wgsl::ShaderConstants;
+    use brot3::shader::ShaderConstants;
 
     if skip_gpu_in_ci() {
         return Ok(());
@@ -61,7 +61,7 @@ fn merged_shader_power_modes() -> Result<(), Box<dyn std::error::Error>> {
 
 #[test]
 fn merged_fragment_shader_power_modes() -> Result<(), Box<dyn std::error::Error>> {
-    use brot3_lib::wgsl::{ShaderConstants, ShaderType, shader_source_for};
+    use brot3::shader::{ShaderConstants, ShaderType, shader_source_for};
 
     if skip_gpu_in_ci() {
         return Ok(());
@@ -141,9 +141,9 @@ fn compute_shader_test() -> Result<(), Box<dyn std::error::Error>> {
         viewport_size: render_size.into(),
         ..Default::default()
     };
-    let ovc = brot3_lib::wgsl::OverrideConstants::default();
+    let ovc = brot3::shader::OverrideConstants::default();
     let state = UiState::reconstitute(&consts, &ovc).unwrap();
-    let shader_constants = brot3_lib::wgsl::ShaderConstants::from(&state);
+    let shader_constants = brot3::shader::ShaderConstants::from(&state);
     let mut controller =
         ComputeController::new(render_size, n_passes, (&state).into(), &shader_constants)?;
     times.push(("initialization", start.elapsed()));

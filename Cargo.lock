@@ -354,85 +354,51 @@ dependencies = [
 name = "brot3"
 version = "3.99.0-pre"
 dependencies = [
- "average",
- "brot3-idl",
- "brot3-lib",
- "bytemuck",
- "clap",
- "derive_more 2.1.1",
- "dirs",
- "easy-cast 0.7.1",
- "easy-shader-runner",
- "egui_extras",
- "env_logger",
- "futures",
- "futures-channel",
- "glam",
- "image",
- "itertools 0.15.0",
- "jiff",
- "log",
- "mimalloc",
- "png",
- "rfd",
- "scopeguard",
- "serde_json",
- "strum 0.28.0",
- "thiserror 2.0.27",
- "tokio",
- "wgpu",
- "windows",
-]
-
-[[package]]
-name = "brot3-idl"
-version = "3.99.0-pre"
-dependencies = [
+ "abels-complex",
  "assert_matches",
+ "average",
  "bitflags 2.13.2",
  "bytemuck",
  "clap",
- "const-default",
- "easy-cast 0.7.1",
- "float_eq",
- "glam",
- "my-wgsl",
- "num-traits",
- "pretty_assertions",
- "serde",
- "serde_json",
- "strum 0.28.0",
-]
-
-[[package]]
-name = "brot3-lib"
-version = "3.99.0-pre"
-dependencies = [
- "abels-complex",
- "brot3-idl",
  "const-default",
  "criterion",
  "dashu",
  "dashu-cmplx",
  "dashu-float",
  "derive_more 2.1.1",
+ "dirs",
  "document-features",
  "easy-cast 0.7.1",
+ "easy-shader-runner",
+ "egui_extras",
+ "env_logger",
  "float_eq",
+ "futures",
+ "futures-channel",
  "glam",
  "gungraun",
+ "image",
  "internment",
+ "itertools 0.15.0",
+ "jiff",
  "log",
+ "mimalloc",
+ "my-wgsl",
  "naga 30.0.2",
  "num-traits",
  "paste",
  "png",
  "pretty_assertions",
  "rayon",
+ "rfd",
+ "scopeguard",
  "serde",
  "serde_json",
  "strum 0.28.0",
  "thiserror 2.0.27",
+ "tokio",
+ "wgpu",
+ "windows",
 ]
 
 [[package]]
@@ -1705,7 +1671,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "37bfe73dc8ec21f54d181e5a60554327ec3f1c600c455a75ccbfc65d2106a6c4"
 dependencies = [
  "bytemuck",
- "libm",
 ]
 
 [[package]]
