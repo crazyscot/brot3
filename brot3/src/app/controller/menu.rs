@@ -35,6 +35,7 @@ macro_rules! item {
 
 #[allow(unused_results)]
 impl super::Controller {
+    #[allow(clippy::too_many_lines)]
     pub(crate) fn main_menu(&mut self, ctx: &egui::Context) {
         egui::Area::new(egui::Id::new("mainmenu"))
             .anchor(egui::Align2::LEFT_TOP, egui::Vec2::new(10., 10.))

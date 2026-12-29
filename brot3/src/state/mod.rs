@@ -3,12 +3,12 @@
 use thiserror::Error;
 
 mod dynfmt;
-mod state;
+mod uistate;
 mod zoom;
 
 pub use crate::data::Exponent;
 pub use dynfmt::dynamic_format;
-pub use state::{UiState, UiStateSaveFile};
+pub use uistate::{UiState, UiStateSaveFile};
 pub use zoom::ViewportZoom;
 
 #[derive(Error, Debug)]

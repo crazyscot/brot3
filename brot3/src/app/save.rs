@@ -11,7 +11,7 @@ use std::{
 use crate::{
     data::{Flags, FragmentConstants, RenderMode},
     shader::{OverrideConstants, ShaderConstants},
-    state::{Error as LibError, UiState},
+    state::{Error as StateError, UiState},
     util::render_frame,
 };
 use easy_cast::CastApprox;
@@ -39,7 +39,7 @@ pub enum LoadSaveErrorInternal {
     #[error("PNG encoding error: {0}")]
     PngEncode(#[from] png::EncodingError),
     #[error("{0}")]
-    Lib(#[from] LibError),
+    Lib(#[from] StateError),
     #[error("{0}")]
     MapRange(#[from] wgpu::MapRangeError),
     #[error("Failed to map staging buffer")]

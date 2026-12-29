@@ -430,6 +430,7 @@ mod tests {
             "compute output should contain non-zero bytes"
         );
         assert_eq!(pixels.len(), (render_size.x * render_size.y * 4) as usize);
-        assert!(!pixels.is_empty());
+        let empty: [u8; 0] = [];
+        assert_ne!(pixels, empty);
     }
 }

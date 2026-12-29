@@ -6,7 +6,7 @@ use std::path::Path;
 use crate::data::{Colourer, WgslVec2};
 use serde::{Deserialize, Serialize};
 
-use super::{Error as LibError, ViewportZoom};
+use super::{Error, ViewportZoom};
 use crate::{
     BigComplexExt as _, CBig, UVec2,
     data::{Algorithm, Flags, FragmentConstants, PushExponent, UIPalette},
@@ -87,15 +87,15 @@ impl UiState {
     ///
     /// # Errors
     ///
-    /// Returns a `LibError` if the conversion from fragment constants to `UiState` fails.
+    /// Returns a `Error` if the conversion from fragment constants to `UiState` fails.
     pub fn reconstitute(
         consts: &FragmentConstants,
         override_consts: &OverrideConstants,
-    ) -> Result<Self, LibError> {
+    ) -> Result<Self, Error> {
         let xy = consts.viewport_translate;
         Ok(Self {
             viewport_translate: CBig::try_new(xy.x, xy.y)
-                .map_err(|e| LibError::StateConversionFailed(e.to_string()))?,
+                .map_err(|e| Error::StateConversionFailed(e.to_string()))?,
             viewport_zoom: consts.viewport_zoom.into(),
             algorithm: override_consts.algorithm,
             max_iter: consts.max_iter,
@@ -142,13 +142,13 @@ impl UiState {
 
     /// Saves this state object to a JSON save file (via the `UiStateSaveFile` intermediate type,
     /// for a version check)
-    pub fn save(&self, path: &Path) -> Result<(), LibError> {
+    pub fn save(&self, path: &Path) -> Result<(), Error> {
         UiStateSaveFile::from(self.clone()).save(&path)
     }
 
     /// Loads a state object from a JSON save file (via the `UiStateSaveFile` intermediate type,
     /// for a version check)
-    pub fn load_json(path: &impl AsRef<Path>) -> Result<Self, LibError> {
+    pub fn load_json(path: &impl AsRef<Path>) -> Result<Self, Error> {
         UiStateSaveFile::load(path)
     }
 
@@ -157,16 +157,16 @@ impl UiState {
     ///
     /// This allows us to embed the state in the image file itself, which is useful for sharing
     /// and for exploring near an interesting point.
-    pub fn load_png(path: &impl AsRef<Path>) -> Result<Self, LibError> {
+    pub fn load_png(path: &impl AsRef<Path>) -> Result<Self, Error> {
         use std::{fs::File, io::BufReader};
 
         let decoder = png::Decoder::new(BufReader::new(File::open(path.as_ref())?));
         let reader = decoder.read_info().map_err(|e| {
             if let png::DecodingError::Format(_) = e {
                 // It's probably not a PNG at all
-                LibError::UnrecognisedFormat
+                Error::UnrecognisedFormat
             } else {
-                LibError::PngDecode(e)
+                Error::PngDecode(e)
             }
         })?;
         for chunk in &reader.info().uncompressed_latin1_text {
@@ -175,14 +175,14 @@ impl UiState {
                 return serde_json::from_str(&chunk.text).map_err(Into::into);
             }
         }
-        Err(LibError::PngHadNoStateData)
+        Err(Error::PngHadNoStateData)
     }
 
     /// Loads the state from the given file, of any supported type (currently JSON or PNG).
     ///
     /// *NOTE:* Caller is responsible for figuring out whether to enable perturbation mode or other
     /// flags based on the new state.
-    pub fn load_magic(path: &Path) -> Result<UiState, LibError> {
+    pub fn load_magic(path: &Path) -> Result<UiState, Error> {
         // Some errors are fatal (e.g. file not found), but if the file is there and it's just not
         // valid JSON, we want to try loading as a PNG before giving up.
         match UiState::load_json(&path) {
@@ -190,17 +190,17 @@ impl UiState {
                 log::info!("Loaded from {}", path.display());
                 Ok(state)
             }
-            Err(LibError::Io(e)) if e.kind() == std::io::ErrorKind::InvalidData => {
+            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::InvalidData => {
                 // This is what we get when the file isn't valid UTF-8. Try PNG.
                 Ok(UiState::load_png(&path)?)
             }
-            Err(LibError::Json(j)) => {
+            Err(Error::Json(j)) => {
                 if j.is_syntax() {
                     // It's not valid JSON, so try PNG
                     Ok(UiState::load_png(&path)?)
                 } else {
                     // I/O error, valid JSON that couldn't deserialize, premature EOF: all fatal
-                    Err(LibError::Json(j))
+                    Err(Error::Json(j))
                 }
             }
             Err(e) => Err(e),
@@ -224,11 +224,11 @@ impl From<UiState> for UiStateSaveFile {
 }
 
 impl TryFrom<UiStateSaveFile> for UiState {
-    type Error = LibError;
+    type Error = Error;
 
     fn try_from(value: UiStateSaveFile) -> Result<Self, Self::Error> {
         if value.version != 1 {
-            return Err(LibError::UnsupportedVersion(value.version));
+            return Err(Error::UnsupportedVersion(value.version));
         }
         Ok(value.state)
     }
@@ -236,14 +236,14 @@ impl TryFrom<UiStateSaveFile> for UiState {
 
 impl UiStateSaveFile {
     /// Saves the UI state to the specified path in JSON format.
-    pub fn save(&self, path: &impl AsRef<Path>) -> Result<(), LibError> {
+    pub fn save(&self, path: &impl AsRef<Path>) -> Result<(), Error> {
         let json = serde_json::to_string_pretty(self)?;
         std::fs::write(path, json)?;
         Ok(())
     }
 
     /// Loads the UI state from the specified path
-    pub fn load(path: &impl AsRef<Path>) -> Result<UiState, LibError> {
+    pub fn load(path: &impl AsRef<Path>) -> Result<UiState, Error> {
         let data = std::fs::read_to_string(path.as_ref())?;
         let save_file: UiStateSaveFile = serde_json::from_str(&data)?;
         save_file.try_into()
@@ -749,7 +749,7 @@ mod conversion_tests {
         let result: Result<UiState, _> = bad_save_file.try_into();
         assert!(result.is_err());
         assert!(
-            matches!(result.unwrap_err(), LibError::UnsupportedVersion(999)),
+            matches!(result.unwrap_err(), Error::UnsupportedVersion(999)),
             "should be UnsupportedVersion(999)"
         );
     }
