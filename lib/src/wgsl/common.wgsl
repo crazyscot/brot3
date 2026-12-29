@@ -23,6 +23,7 @@ override POWER_F: f32 = 2.0;
 override COLOURER: u32 = Colourer_Neon2;
 override SMOOTH_COLOURING: bool = true;
 override BRIGHTNESS_STYLE: u32 = Modifier_Standard;
+override ALGORITHM: u32 = Algorithm_Mandelbrot;
 
 @group(0) @binding(0)
 var<storage, read> reference_points: array<vec2<f32>>;
@@ -72,4 +73,61 @@ fn distance_est_class(z: vec2<f32>, dz_dist: vec2<f32>, pixel_spacing: f32, insi
     let distance = exp(log_dist);
     let threshold = pixel_spacing / 4.0;
     return select(BoundaryClass_NotClose, BoundaryClass_Close, distance < threshold);
+}
+
+
+// Constant modifications by algorithm
+// Default is to do nothing
+// Mandeldrop takes the reciprocal of the point i.e. 1.0 / z
+fn const_for_algorithm(z: vec2<f32>) -> vec2<f32> {
+    switch (ALGORITHM) {
+        case Algorithm_Mandeldrop {
+            return c_inv(z);
+        }
+        default {
+            return z;
+        }
+    }
+}
+
+// Point pre-modification (before raising z to the given power):
+// Default is to do nothing
+// Mandelbar takes the complex conjugate of the point i.e. negates z.im
+// Burning Ship takes the abs of both parts of z
+// Bird of Prey takes the abs of z.im
+fn pre_modify_point(z: vec2<f32>) -> vec2<f32> {
+    switch (ALGORITHM) {
+        case Algorithm_Mandelbar {
+            return c_conj(z);
+        }
+        case Algorithm_BurningShip {
+            return abs(z);
+        }
+        case Algorithm_BirdOfPrey {
+            return vec2<f32>(z.x, abs(z.y));
+        }
+        default {
+            return z;
+        }
+    }
+}
+
+// Point post-modification (after raising z to the given power, before adding c):
+// Default is to do nothing
+// Celtic applies abs() to z.re
+// Variant applies abs() to z.re IFF iters is odd.
+fn post_modify_point(z: vec2<f32>, iters: u32) -> vec2<f32> {
+    switch (ALGORITHM) {
+        case Algorithm_Celtic {
+            return vec2<f32>(abs(z.x), z.y);
+        }
+        case Algorithm_Variant {
+            if (iters % 2u == 1u) {
+                return vec2<f32>(abs(z.x), z.y);
+            }
+        }
+        default {
+        }
+    }
+    return z;
 }

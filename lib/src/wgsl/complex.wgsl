@@ -46,6 +46,7 @@ fn c_sqr(z: ComplexF32) -> ComplexF32 {
   return ComplexF32(z.x * z.x - z.y * z.y, 2.0 * z.x * z.y);
 }
 
+// inverse (reciprocal) function
 fn c_inv(z: ComplexF32) -> ComplexF32 {
   let denom = dot(z, z);
   return ComplexF32(z.x, -z.y) / denom;

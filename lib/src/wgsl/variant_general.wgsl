@@ -3,7 +3,8 @@
 fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let pixel_spacing = 1.0 / max(1.0, constants.viewport_zoom * max(1.0, size.y));
     let complex_offset = (coord - 0.5 * size) * pixel_spacing;
-    let c = complex_offset + constants.viewport_translate;
+    let c0 = complex_offset + constants.viewport_translate;
+    let c = const_for_algorithm(c0);
 
     var z = vec2<f32>(0.0, 0.0);
     var prev_z : vec2<f32>;
@@ -17,9 +18,12 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     var dz_dist = vec2<f32>(0.0, 0.0);
 
     loop {
+        z = pre_modify_point(z);
         prev_z = z;
         prev_norm_sqr = norm_sqr;
-        z = c_powf(z, POWER_F) + c;
+        z = c_powf(z, POWER_F);
+        z = post_modify_point(z, iter);
+        z = z + c;
 
         if boundary == BoundaryClass_Indeterminate {
             dz_dist = POWER_F * c_mul(c_powf(prev_z, dist_est_power), dz_dist) + vec2<f32>(1.0, 0.0);

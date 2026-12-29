@@ -42,8 +42,7 @@ impl ShaderVariant {
     /// mode.
     #[must_use]
     pub fn from_ui_state_with_perturbation_mode(state: &UiState, perturbation_mode: bool) -> Self {
-        if state.algorithm != Algorithm::Mandelbrot || state.exponent.typ.0 != NumericType::Integer
-        {
+        if state.exponent.typ.0 != NumericType::Integer {
             return Self::General;
         }
         if perturbation_mode {

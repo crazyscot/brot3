@@ -5,7 +5,7 @@
 
 use std::borrow::Cow;
 
-use brot3_idl::{Colourer, Modifier, PushExponent};
+use brot3_idl::{Algorithm, Colourer, Modifier, PushExponent};
 use log::debug;
 
 use crate::ui::{ShaderKey, ShaderVariant, UiState};
@@ -80,6 +80,7 @@ impl ShaderConstants {
     pub const COLOURER: &'static str = "COLOURER";
     pub const SMOOTH_COLOURING: &'static str = "SMOOTH_COLOURING";
     pub const BRIGHTNESS_STYLE: &'static str = "BRIGHTNESS_STYLE";
+    pub const ALGORITHM: &'static str = "ALGORITHM";
 
     #[must_use]
     pub fn borrowed(&self) -> Cow<'_, [ShaderConst]> {
@@ -92,6 +93,7 @@ impl ShaderConstants {
         self.constants[2].1 = from.palette.colourer.into();
         self.constants[3].1 = f64::from(u32::from(from.palette.smooth_colour));
         self.constants[4].1 = from.palette.brightness_style.into();
+        self.constants[5].1 = from.algorithm.into();
     }
 }
 
@@ -120,6 +122,7 @@ impl Default for ShaderConstants {
                 (Self::COLOURER, Colourer::Neon2.into()),
                 (Self::SMOOTH_COLOURING, u32::from(true).into()),
                 (Self::BRIGHTNESS_STYLE, Modifier::Standard.into()),
+                (Self::ALGORITHM, Algorithm::Mandelbrot.into()),
             ],
         }
     }
