@@ -314,8 +314,10 @@ where
         let power_is_two = self.consts.exponentiator.power() == 2.0;
         let standard_mandelbrot = self.consts.algorithm == Algorithm::Mandelbrot;
 
-        #[allow(clippy::float_cmp)]
-        if power_is_two & standard_mandelbrot {
+        if power_is_two
+            && standard_mandelbrot
+            && !self.frag.flags.contains(Flags::PERTURBATION_MODE)
+        {
             let c = self.consts.c;
             let cr14 = c.re - 0.25;
             let im2 = c.im * c.im;

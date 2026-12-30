@@ -1,6 +1,47 @@
 #![allow(missing_docs)]
 
-use brot3::state::ViewportZoom;
+use brot3::{
+    BigComplexExt as _, CBig,
+    data::{Flags, FragmentConstants},
+    engine,
+    shader::OverrideConstants,
+    state::ViewportZoom,
+};
+use glam::{Vec2, vec2};
+
+/// Sets up a render centred on the real axis, with its high-precision reference orbit
+fn reference_at(re: f64, max_iter: u32) -> (FragmentConstants, Vec<Vec2>) {
+    let mut points = vec![];
+    engine::mandelbrot_perturbed_compute_reference_iters(
+        &mut points,
+        &CBig::try_new(re, 0.0).unwrap(),
+        OverrideConstants::default().algorithm,
+        max_iter,
+    );
+    #[allow(clippy::cast_possible_truncation)]
+    let constants = FragmentConstants {
+        viewport_translate: vec2(re as f32, 0.0).into(),
+        max_iter,
+        ..Default::default()
+    };
+    (constants, points)
+}
+
+#[test]
+fn cardioid_shortcut_not_applied_in_perturbation_mode() {
+    // Just outside the cardioid cusp, but rounds to a point inside it in f32
+    let (mut constants, points) = reference_at(0.25 + 1e-8, 100_000);
+    constants.flags = Flags::PERTURBATION_MODE.into();
+
+    let result = engine::render(
+        &constants,
+        &OverrideConstants::default(),
+        Vec2::ZERO,
+        &points,
+    );
+
+    assert!(!result.inside(), "{result:?}");
+}
 
 #[test]
 fn perturbation_mode_required_at_high_zoom() {
