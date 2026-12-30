@@ -38,6 +38,7 @@ pub(crate) struct Args {
         long,
         alias = "fractal",
         value_name = "NAME",
+        ignore_case = true,
         help_heading("Fractal")
     )]
     pub fractal: Option<Algorithm>,
@@ -48,6 +49,7 @@ pub(crate) struct Args {
         long,
         alias = "colorer",
         value_name = "NAME",
+        ignore_case = true,
         help_heading("Colouring")
     )]
     pub colourer: Option<Colourer>,
@@ -61,6 +63,7 @@ pub(crate) struct Args {
         long,
         alias = "color-brightness-style",
         value_name = "NAME",
+        ignore_case = true,
         help_heading("Colouring")
     )]
     pub brightness_style: Option<Modifier>,
@@ -129,6 +132,7 @@ pub(crate) struct Args {
         long,
         default_value = "fast",
         value_name = "LEVEL",
+        ignore_case = true,
         help_heading("Output")
     )]
     /// The compression level to use when saving PNG images.
@@ -346,6 +350,23 @@ mod tests {
         assert_eq!(state, expected);
     }
 
+    #[test]
+    fn enum_values_ignore_case() {
+        let args = Args::parse_from([
+            "brot3",
+            "-F",
+            "burningship",
+            "-C",
+            "ICYBLUE",
+            "--brightness-style",
+            "finalangle",
+            "-Z",
+            "High",
+        ]);
+        assert_eq!(args.fractal, Some(Algorithm::BurningShip));
+        assert_eq!(args.colourer, Some(Colourer::IcyBlue));
+        assert_eq!(args.brightness_style, Some(Modifier::FinalAngle));
+    }
 
     #[test]
     fn renderer_selection() {
