@@ -12,7 +12,7 @@ mod size;
 mod vec2;
 mod wgsl_defs;
 
-pub use enums::{Algorithm, BoundaryClass, Colourer, Modifier, NumericType, RenderMode, WgslEnum};
+pub use enums::{Algorithm, BoundaryClass, Colourer, Modifier, NumericType, WgslEnum};
 pub use exponent::Exponent;
 pub use flags::{Flags, WgslFlags};
 pub(crate) use float::FloatIsNear;

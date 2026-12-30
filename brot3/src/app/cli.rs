@@ -1,11 +1,12 @@
 //! Command line argument definitions
 // (c) 2025 Ross Younger
 
-use std::{path::PathBuf, str::FromStr};
+use std::{num::NonZeroUsize, path::PathBuf, str::FromStr};
 
 use crate::{
     BigComplexExt, CBig,
-    data::{Algorithm, Colourer, Modifier, PushExponent, RenderMode},
+    app::save::Renderer,
+    data::{Algorithm, Colourer, Modifier, PushExponent},
     engine::DEFAULT_FRACTAL_PLANE_SIZE,
     state::{self, UiState},
     util::Size,
@@ -91,14 +92,13 @@ pub(crate) struct Args {
     #[arg(long, value_name = "WIDTH,HEIGHT", requires = "output")]
     pub size: Option<Size>,
 
-    #[arg(
-        short('R'),
-        long,
-        default_value = "Gpu",
-        help = "The render mode to use when saving an image. This may be useful for benchmarking or other analytical runs.",
-        help_heading("Fractal")
-    )]
-    pub render_mode: RenderMode,
+    /// Renders the output image on the CPU, instead of the GPU
+    #[arg(long, requires = "output", help_heading("Output"))]
+    pub cpu: bool,
+
+    /// The number of threads to use with --cpu (default: all cores)
+    #[arg(long, value_name = "NUMBER", requires = "cpu", help_heading("Output"))]
+    pub threads: Option<NonZeroUsize>,
 
     /// The maximum number of iterations to use
     #[arg(short('I'), long, value_name = "NUMBER", help_heading("Fractal"))]
@@ -211,6 +211,16 @@ impl From<LocalUVec2> for glam::UVec2 {
 }
 
 impl Args {
+    pub(crate) fn renderer(&self) -> Renderer {
+        if self.cpu {
+            Renderer::Cpu {
+                threads: self.threads,
+            }
+        } else {
+            Renderer::Gpu
+        }
+    }
+
     /// The state to start with: the system defaults, overlaid with the input file (if given),
     /// overlaid with any arguments given.
     pub(crate) fn initial_state(&self) -> Result<UiState, state::Error> {
@@ -287,10 +297,13 @@ pub(crate) const CLAP_STYLES: Styles = Styles::styled()
 
 #[cfg(test)]
 mod tests {
+    use std::num::NonZeroUsize;
+
     use clap::Parser as _;
 
     use super::Args;
     use crate::{
+        app::save::Renderer,
         data::{Algorithm, Colourer, Modifier, PushExponent},
         state::UiState,
     };
@@ -331,5 +344,27 @@ mod tests {
         expected.exponent = PushExponent::default();
         expected.max_iter = 99;
         assert_eq!(state, expected);
+    }
+
+
+    #[test]
+    fn renderer_selection() {
+        let renderer = |extra: &[&str]| {
+            Args::try_parse_from(["brot3", "-o", "x.png"].iter().chain(extra)).map(|a| a.renderer())
+        };
+        assert_eq!(renderer(&[]).unwrap(), Renderer::Gpu);
+        assert_eq!(
+            renderer(&["--cpu"]).unwrap(),
+            Renderer::Cpu { threads: None }
+        );
+        assert_eq!(
+            renderer(&["--cpu", "--threads", "3"]).unwrap(),
+            Renderer::Cpu {
+                threads: NonZeroUsize::new(3)
+            }
+        );
+        assert!(renderer(&["--threads", "3"]).is_err());
+        assert!(renderer(&["--cpu", "--threads", "0"]).is_err());
+        assert!(Args::try_parse_from(["brot3", "--cpu"]).is_err());
     }
 }

@@ -31,12 +31,13 @@ pub(crate) fn main(args: &Args) -> Result<(), MainError> {
     }
 
     let output = args.output.as_ref().unwrap();
-    log::debug!("Render mode is {}", args.render_mode);
+    let renderer = args.renderer();
+    log::debug!("Renderer is {renderer:?}");
     do_save_image(
         output,
         &state,
         &perturbation_points,
-        args.render_mode,
+        renderer,
         args.compress.into(),
     )
     .map_err(RenderError::SaveFailed)?;

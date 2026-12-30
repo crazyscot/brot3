@@ -321,17 +321,6 @@ enumdef!(
 );
 
 enumdef!(
-    /// Rendering mode for saving images
-    pub RenderMode
-    /// Use the GPU to render the image. This is usually the fastest option.
-    Gpu = 0,
-    /// Use the CPU to render the image, using multiple threads.
-    CpuParallel = 1,
-    /// Use the CPU to render the image, using a single thread. This is slow, but may be useful for benchmarking or debugging.
-    Cpu = 2
-);
-
-enumdef!(
     /// The exponent type for the fractal
     pub NumericType
     Integer = 0,

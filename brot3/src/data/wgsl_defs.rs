@@ -29,7 +29,6 @@ macro_rules! wgsl_enums {
             Colourer,
             Modifier,
             NumericType,
-            RenderMode,
         );
     };
 }
@@ -73,6 +72,5 @@ mod tests {
         assert!(super::ALL.contains("Colourer_Mandy"));
         assert!(super::ALL.contains("Modifier_Filaments"));
         assert!(super::ALL.contains("NumericType_Integer"));
-        assert!(super::ALL.contains("RenderMode_Gpu"));
     }
 }

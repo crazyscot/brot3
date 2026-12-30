@@ -4,12 +4,13 @@
 use std::{
     fs::File,
     io::Write,
+    num::NonZeroUsize,
     path::Path,
     time::{Duration, Instant},
 };
 
 use crate::{
-    data::{Flags, FragmentConstants, RenderMode},
+    data::{Flags, FragmentConstants},
     shader::{OverrideConstants, ShaderConstants},
     state::{Error as StateError, UiState},
     util::render_frame,
@@ -19,6 +20,16 @@ use glam::Vec2;
 use thiserror::Error;
 
 use crate::app::compute::ComputeController;
+
+/// How to render an image for saving
+#[derive(Copy, Clone, Debug, PartialEq)]
+pub(crate) enum Renderer {
+    Gpu,
+    /// `threads` of `None` means use all cores
+    Cpu {
+        threads: Option<NonZeroUsize>,
+    },
+}
 
 /// The primary error type used by this module
 #[derive(Error, Debug, strum::EnumIs)]
@@ -44,13 +55,15 @@ pub enum LoadSaveErrorInternal {
     MapRange(#[from] wgpu::MapRangeError),
     #[error("Failed to map staging buffer")]
     StagingBufferMapFailed,
+    #[error("Failed to start render threads: {0}")]
+    ThreadPool(#[from] rayon::ThreadPoolBuildError),
 }
 
 pub(crate) fn do_save_image(
     path: &Path,
     state: &UiState,
     perturbation_points: &[Vec2],
-    mode: RenderMode,
+    renderer: Renderer,
     compression: png::Compression,
 ) -> Result<(), LoadSaveError> {
     let mut constants = FragmentConstants::from(state);
@@ -64,15 +77,24 @@ pub(crate) fn do_save_image(
         constants.flags.set(Flags::PERTURBATION_MODE, true);
     }
     let start = Instant::now();
-    match mode {
-        RenderMode::Cpu | RenderMode::CpuParallel => {
-            let parallel = matches!(mode, RenderMode::CpuParallel);
+    match renderer {
+        Renderer::Cpu { threads } => {
+            let parallel = threads != Some(NonZeroUsize::MIN);
+            let do_render =
+                || render_frame(&constants, &override_consts, perturbation_points, parallel);
             let render = Instant::now();
-            let pixels = render_frame(&constants, &override_consts, perturbation_points, parallel);
+            let pixels = match threads {
+                Some(n) if parallel => rayon::ThreadPoolBuilder::new()
+                    .num_threads(n.get())
+                    .build()
+                    .map_err(LoadSaveErrorInternal::from)?
+                    .install(do_render),
+                _ => do_render(),
+            };
             log::debug!("CPU render took {:?}", render.elapsed());
             write_png(path, state, &pixels, compression)?;
         }
-        RenderMode::Gpu => {
+        Renderer::Gpu => {
             render_gpu(state, &constants, perturbation_points, path, compression)?;
         }
     }

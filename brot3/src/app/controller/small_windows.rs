@@ -6,7 +6,7 @@ use std::{
     sync::Arc,
 };
 
-use crate::{data::RenderMode, state::UiState};
+use crate::state::UiState;
 use easy_cast::{Cast as _, ConvApprox as _};
 use easy_shader_runner::{UiState as EsrUiState, egui};
 use jiff::ZonedDateTime;
@@ -199,8 +199,14 @@ impl super::Controller {
                         save_busy.store(false, std::sync::atomic::Ordering::Release);
                     }
 
-                    let mode = RenderMode::Gpu; // TODO: allow user to choose?
-                    save::do_save_image(filename, &state, &perturbation_points, mode, compression)
+                    let renderer = save::Renderer::Gpu; // TODO: allow user to choose?
+                    save::do_save_image(
+                        filename,
+                        &state,
+                        &perturbation_points,
+                        renderer,
+                        compression,
+                    )
                 },
                 "saving image",
             );
