@@ -44,6 +44,24 @@ fn cardioid_shortcut_not_applied_in_perturbation_mode() {
 }
 
 #[test]
+fn perturbed_pixel_outlasting_reference_matches_direct() {
+    // The reference escapes one iteration before this pixel does
+    let (mut constants, points) = reference_at(0.5, 1000);
+    let ovc = OverrideConstants::default();
+    let offset = vec2(-0.00225, 0.0);
+
+    let direct = engine::render(&constants, &ovc, offset, &points);
+    constants.flags = Flags::PERTURBATION_MODE.into();
+    let perturbed = engine::render(&constants, &ovc, offset, &points);
+
+    assert_eq!(
+        perturbed.iters_whole(),
+        direct.iters_whole(),
+        "perturbed={perturbed:?} direct={direct:?}"
+    );
+}
+
+#[test]
 fn perturbation_mode_required_at_high_zoom() {
     let zoom = ViewportZoom::from(1e10_f32);
     assert!(

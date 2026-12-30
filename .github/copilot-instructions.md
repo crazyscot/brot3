@@ -65,4 +65,5 @@ If `cargo-machete`, `cargo-shear` or `cargo-deny` are not installed and the user
 
 - `cargo deny check`
 
-Treat all `cargo deny check` output as a blocking failure regardless of whether it is reported as an error or warning. Do not suggest adding deny exceptions without user confirmation.
+This check should be invoked as `cargo deny --all-features check` to align with CI.
+Treat any failure as blocking. Do not add exceptions without user confirmation.

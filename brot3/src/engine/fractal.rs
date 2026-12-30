@@ -599,7 +599,6 @@ impl<'a, E: Exponentiator> AlgorithmDetail<'a, E> for MandelbrotPerturbed {
 }
 
 #[inline]
-#[allow(unsafe_code)]
 fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     consts: &RunningConstants<'_, E>,
     z_io: &mut Complex,
@@ -639,24 +638,24 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     dz_p.re = if use_z_re_abs { zz_re_abs } else { zz_re };
     */
 
-    // Advance the reference orbit index, wrapping around if needed.
-    // Track `wrapped` as a bool so it can be reused in the rebase condition below,
-    // avoiding a redundant comparison.
+    // Advance the reference orbit index. dz_p is now relative to this point, so we must rebase
+    // upon reaching the end of the orbit, while there is still a point to add it to.
     let ref_iter_next = vars.ref_iter + 1;
-    let wrapped = ref_iter_next >= consts.reference_points.len();
-    let ref_iter_next = if wrapped { 0 } else { ref_iter_next };
-    // SAFETY: ref_iter_next is guaranteed to be a valid index at this point.
-    let mut next_refpoint =
-        unsafe { Complex::from(*consts.reference_points.get_unchecked(ref_iter_next)) };
+    let at_end = ref_iter_next + 1 >= consts.reference_points.len();
+    // The fallback only applies to degenerate orbits of fewer than two points.
+    let mut next_refpoint = consts
+        .reference_points
+        .get(ref_iter_next)
+        .map_or(Complex::ZERO, |&p| Complex::from(p));
 
     let z = next_refpoint + dz_p;
 
-    // Rebase when |z| < |dz| (glitch detection) or when the reference orbit just wrapped.
+    // Rebase when |z| < |dz| (glitch detection) or when the reference orbit is exhausted.
     // - dz_p.abs_sq() is computed once and reused (saves 2 multiplications per iteration).
     // - Non-short-circuit `|` prevents a conditional branch on the bool expression.
     // - if/else expressions for the assignments compile to OpSelect rather than branches,
     //   eliminating a source of GPU warp divergence in the main loop.
-    let rebase = (z.abs_sq() < dz_p.abs_sq()) | wrapped;
+    let rebase = (z.abs_sq() < dz_p.abs_sq()) | at_end;
     // slightly convoluted, split out to individual components to force OpSelect rather than a
     // branch here, to reduce warp divergence on GPU.
     let dz_p_re = if rebase { z.re } else { dz_p.re };
