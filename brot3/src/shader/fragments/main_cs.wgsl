@@ -17,10 +17,7 @@ fn main_cs(@builtin(global_invocation_id) gid: vec3<u32>) {
 
     let rgb = mandelbrot_pixel(coord, size);
 
-    let red = u32(rgb.x * 255.0);
-    let green = u32(rgb.y * 255.0);
-    let blue = u32(rgb.z * 255.0);
-
     let ix = y * width + x;
-    pixels[ix] = (255u << 24u) | (blue << 16u) | (green << 8u) | red;
+    // This rounds to the nearest 8-bit value, as the CPU renderer does
+    pixels[ix] = pack4x8unorm(vec4<f32>(rgb, 1.0));
 }

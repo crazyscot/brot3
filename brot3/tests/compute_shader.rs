@@ -164,12 +164,34 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
         Ok::<_, Box<dyn std::error::Error>>((constants, pixels))
     };
 
+    let assert_similar = |name: &str, tolerance: u8, expected: &[u8], actual: &[u8]| {
+        assert_eq!(actual.len(), expected.len(), "{name}");
+        let expected = expected.as_chunks::<4>().0;
+        let actual = actual.as_chunks::<4>().0;
+        assert!(
+            expected.iter().any(|p| p != &expected[0]),
+            "{name}: featureless test image"
+        );
+        // Allow for differences in float rounding
+        let mismatches = expected
+            .iter()
+            .zip(actual)
+            .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > tolerance))
+            .count();
+        let pixels = expected.len();
+        println!("{name}: {mismatches}/{pixels} pixels differ");
+        assert!(
+            mismatches * 50 < pixels,
+            "{name}: {mismatches}/{pixels} pixels differ"
+        );
+    };
+
     // (description, centre, zoom, max_iter, compare with CPU)
     let cases = [
         // Too deep for direct f32 iteration, so compare with the CPU implementation
         ("deep", glam::dvec2(0.0, 1.0), 1e20, 1000, true),
         // The reference orbit escapes early, so pixels must rebase at its end. Compare with direct
-        // iteration, as CPU and GPU colouring differ slightly at these low iteration counts.
+        // iteration.
         ("short reference", glam::dvec2(0.5, 0.0), 0.3, 100, false),
     ];
     for (name, centre, zoom, max_iter, compare_cpu) in cases {
@@ -196,26 +218,20 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
             gpu_render(&state, &[])?.1
         };
 
-        assert_eq!(perturbed.len(), expected.len(), "{name}");
-        let expected = expected.as_chunks::<4>().0;
-        let perturbed = perturbed.as_chunks::<4>().0;
-        assert!(
-            expected.iter().any(|p| p != &expected[0]),
-            "{name}: featureless test image"
-        );
-        // Allow for differences in float rounding
-        let mismatches = expected
-            .iter()
-            .zip(perturbed)
-            .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 8))
-            .count();
-        let pixels = expected.len();
-        println!("{name}: {mismatches}/{pixels} pixels differ");
-        assert!(
-            mismatches * 50 < pixels,
-            "{name}: {mismatches}/{pixels} pixels differ"
-        );
+        assert_similar(name, 8, &expected, &perturbed);
     }
+
+    // A zoomed-out view, where most pixels escape in only a few iterations, so any disagreement
+    // over the smoothed iteration count is obvious
+    let state = UiState {
+        viewport_zoom: 0.25.into(),
+        viewport_size: size,
+        ..UiState::default()
+    };
+    let (constants, gpu) = gpu_render(&state, &[])?;
+    let cpu = brot3::util::render_frame(&constants, &OverrideConstants::from(&state), &[], false);
+    // A tight tolerance, to catch e.g. truncating instead of rounding to 8 bits
+    assert_similar("wide view, CPU vs GPU", 0, &cpu, &gpu);
     Ok(())
 }
 

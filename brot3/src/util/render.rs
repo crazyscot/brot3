@@ -88,7 +88,8 @@ pub fn render_chunk(
         );
         // TODO: Is it still necessary to catch panics here? It would be less expensive to trap on
         // the chunk level, or even the entire render.
-        let bytes = (pixel * 255.0).as_u8vec4().to_array();
+        // Round to nearest, as the GPU does
+        let bytes = (pixel * 255.0).round().as_u8vec4().to_array();
         pixel_data[i..i + RENDER_BYTES_PER_PIXEL].copy_from_slice(&bytes);
 
         // Move to next pixel
