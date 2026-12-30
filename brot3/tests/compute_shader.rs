@@ -90,13 +90,18 @@ fn merged_fragment_shader_power_modes() -> Result<(), Box<dyn std::error::Error>
     });
 
     for exponent in TEST_EXPONENTS {
-        for brightness in [Modifier::Standard, Modifier::Filaments] {
+        for (brightness, perturbation) in [
+            (Modifier::Standard, false),
+            (Modifier::Filaments, false),
+            (Modifier::Filaments, true),
+        ] {
             let mut state = UiState {
                 exponent: exponent.into(),
                 ..UiState::default()
             };
             state.palette.brightness_style = brightness;
-            let constants = ShaderConstants::from(&state);
+            let mut constants = ShaderConstants::default();
+            constants.update(&state, perturbation);
             let _pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: None,
                 layout: None,
@@ -126,6 +131,89 @@ fn merged_fragment_shader_power_modes() -> Result<(), Box<dyn std::error::Error>
                 cache: None,
             });
         }
+    }
+    Ok(())
+}
+
+/// Perturbed GPU renders should agree with an independent reference.
+#[test]
+fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3::data::Flags;
+    use brot3::engine::mandelbrot_perturbed_compute_reference_iters;
+    use brot3::shader::{OverrideConstants, ShaderConstants};
+    use brot3::{BigComplexExt as _, CBig};
+
+    if skip_gpu_in_ci() {
+        return Ok(());
+    }
+
+    let size = uvec2(64, 48);
+    let gpu_render = |state: &UiState, points: &[glam::Vec2]| {
+        let perturbed = !points.is_empty();
+        let mut constants = FragmentConstants::from(state);
+        constants.flags.set(Flags::NEEDS_REITERATE, true);
+        constants.flags.set(Flags::PERTURBATION_MODE, perturbed);
+        let mut shader_constants = ShaderConstants::default();
+        shader_constants.update(state, perturbed);
+        let mut controller = ComputeController::new(size, 1, state.into(), &shader_constants)?;
+        let mut pixels = Vec::new();
+        let _timings = controller.run(constants, size.extend(1), 1, points, |rgba| {
+            pixels.extend_from_slice(rgba);
+            Ok(())
+        })?;
+        Ok::<_, Box<dyn std::error::Error>>((constants, pixels))
+    };
+
+    // (description, centre, zoom, max_iter, compare with CPU)
+    let cases = [
+        // Too deep for direct f32 iteration, so compare with the CPU implementation
+        ("deep", glam::dvec2(0.0, 1.0), 1e20, 1000, true),
+        // The reference orbit escapes early, so pixels must rebase at its end. Compare with direct
+        // iteration, as CPU and GPU colouring differ slightly at these low iteration counts.
+        ("short reference", glam::dvec2(0.5, 0.0), 0.3, 100, false),
+    ];
+    for (name, centre, zoom, max_iter, compare_cpu) in cases {
+        let state = UiState {
+            viewport_translate: CBig::try_from_dvec2(centre)?,
+            viewport_zoom: zoom.into(),
+            viewport_size: size,
+            max_iter,
+            ..UiState::default()
+        };
+        let mut points = Vec::new();
+        mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            &state.viewport_translate,
+            state.algorithm,
+            state.max_iter,
+        );
+
+        let (constants, perturbed) = gpu_render(&state, &points)?;
+        let expected = if compare_cpu {
+            brot3::util::render_frame(&constants, &OverrideConstants::from(&state), &points, false)
+        } else {
+            gpu_render(&state, &[])?.1
+        };
+
+        assert_eq!(perturbed.len(), expected.len(), "{name}");
+        let expected = expected.as_chunks::<4>().0;
+        let perturbed = perturbed.as_chunks::<4>().0;
+        assert!(
+            expected.iter().any(|p| p != &expected[0]),
+            "{name}: featureless test image"
+        );
+        // Allow for differences in float rounding
+        let mismatches = expected
+            .iter()
+            .zip(perturbed)
+            .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 8))
+            .count();
+        let pixels = expected.len();
+        println!("{name}: {mismatches}/{pixels} pixels differ");
+        assert!(
+            mismatches * 50 < pixels,
+            "{name}: {mismatches}/{pixels} pixels differ"
+        );
     }
     Ok(())
 }

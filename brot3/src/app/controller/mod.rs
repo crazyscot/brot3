@@ -19,7 +19,7 @@ use crate::{
     shader::{ShaderConstants, ShaderKey, shader_source_for},
     state::{UiState as BrotUiState, ViewportZoom},
 };
-use easy_cast::Conv as _;
+use easy_cast::{Cast as _, Conv as _};
 use easy_shader_runner::{
     ControllerTrait, GraphicsContext, UiState as ESRUiState, egui, wgpu, winit,
     winit::{
@@ -207,6 +207,7 @@ impl Controller {
                 .complex_point_to_pixel(&self.inspector.position)
                 .as_vec2()
                 .into(),
+            ref_len: self.perturbation.points.len().cast(),
             ..FragmentConstants::from(&self.state)
         }
     }

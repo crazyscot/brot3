@@ -31,7 +31,8 @@ pub struct FragmentConstants {
     pub viewport_zoom: f32,
     pub max_iter: u32,
 
-    pub padding: u32,
+    /// Number of points in the perturbation reference orbit (only used by the GPU)
+    pub ref_len: u32,
 }
 
 // compile time assertion: confirm that push constants will fit into the size that e-s-r requests
@@ -56,7 +57,7 @@ impl Default for FragmentConstants {
             max_iter: Self::DEFAULT_MAX_ITER,
             palette: Palette::default(),
             inspector_point_pixel_address: WgslVec2::default(),
-            padding: 0,
+            ref_len: 0,
         }
     }
 }

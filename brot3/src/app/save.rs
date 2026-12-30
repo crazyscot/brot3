@@ -90,7 +90,8 @@ fn render_gpu(
 ) -> Result<(), LoadSaveError> {
     use easy_cast::Conv as _;
     let render_size = constants.viewport_size.into();
-    let shader_constants = ShaderConstants::from(state);
+    let mut shader_constants = ShaderConstants::default();
+    shader_constants.update(state, !perturbation_points.is_empty());
     let mut controller = ComputeController::new(render_size, 1, state.into(), &shader_constants)?;
     let start = Instant::now();
     let times = controller.run(

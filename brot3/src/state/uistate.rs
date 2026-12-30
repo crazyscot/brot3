@@ -111,6 +111,12 @@ impl UiState {
         })
     }
 
+    /// Is perturbation mode implemented for this algorithm and exponent?
+    #[must_use]
+    pub fn perturbation_implemented(&self) -> bool {
+        self.algorithm == Algorithm::Mandelbrot && self.exponent.is_two()
+    }
+
     /// Replaces this struct with the other, except for the unserialised fields (which are
     /// preserved).
     pub fn merge(&mut self, other: Self) {

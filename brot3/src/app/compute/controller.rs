@@ -121,6 +121,10 @@ impl ComputeController {
         reference_points: &[Vec2],
         mut frame_cb: F,
     ) -> Result<Vec<u64>, Error> {
+        let constants = FragmentConstants {
+            ref_len: reference_points.len().cast(),
+            ..constants
+        };
         let mut encoder = self
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor { label: None });

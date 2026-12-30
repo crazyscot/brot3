@@ -87,14 +87,8 @@ mod tests {
 
     #[test]
     fn round_trip() {
-        let k1 = ShaderKey {
-            variant: ShaderVariant::Standard,
-        };
-        let k2 = ShaderKey {
-            variant: ShaderVariant::MandelbrotPow2Deep,
-        };
-        assert_ne!(k1, k2);
-        for k in [k1, k2] {
+        for variant in <ShaderVariant as strum::IntoEnumIterator>::iter() {
+            let k = ShaderKey { variant };
             let u: usize = k.into();
             let str = format!("{k}");
             let rev = ShaderKey::from(u);

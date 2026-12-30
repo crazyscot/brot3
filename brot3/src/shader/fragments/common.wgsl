@@ -24,6 +24,7 @@ override COLOURER: u32 = Colourer_Neon2;
 override SMOOTH_COLOURING: bool = true;
 override BRIGHTNESS_STYLE: u32 = Modifier_Standard;
 override ALGORITHM: u32 = Algorithm_Mandelbrot;
+override PERTURBATION: bool = false;
 
 @group(0) @binding(0)
 var<storage, read> reference_points: array<vec2<f32>>;

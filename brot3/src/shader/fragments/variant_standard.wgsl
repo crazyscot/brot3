@@ -39,8 +39,11 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     var boundary = select(BoundaryClass_DontCare, BoundaryClass_Indeterminate, BRIGHTNESS_STYLE == Modifier_Filaments);
     var dz_dist = vec2<f32>(0.0, 0.0);
 
-    // This block applies to pow=2 & standard Mandelbrot only
-    if (INTEGER_POWER && ALGORITHM == Algorithm_Mandelbrot && POWER_F == 2.0) {
+    var orbit = Orbit();
+
+    // This block applies to pow=2 & standard Mandelbrot only.
+    // It is skipped for deep zooms, where c is not precise enough.
+    if (!PERTURBATION && INTEGER_POWER && ALGORITHM == Algorithm_Mandelbrot && POWER_F == 2.0) {
         // SHORT CUT: Points within the cardioid or period-2 bulb.
         let cr14 = c.x - 0.25;
         let im2 = c.y * c.y;
@@ -54,13 +57,17 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
         z = pre_modify_point(z);
         prev_z = z;
         prev_norm_sqr = norm_sqr;
-        if (INTEGER_POWER) {
-            z = c_powi(z, u32(POWER_F));
+        if (PERTURBATION) {
+            z = perturb_step(&orbit, complex_offset);
         } else {
-            z = c_powf(z, POWER_F);
+            if (INTEGER_POWER) {
+                z = c_powi(z, u32(POWER_F));
+            } else {
+                z = c_powf(z, POWER_F);
+            }
+            z = post_modify_point(z, iter);
+            z = z + c;
         }
-        z = post_modify_point(z, iter);
-        z = z + c;
 
         if boundary == BoundaryClass_Indeterminate {
             if (INTEGER_POWER) {

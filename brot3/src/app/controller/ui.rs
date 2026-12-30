@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use crate::data::WgslEnum;
 use crate::{
     BigComplexExt,
-    data::{Algorithm, NumericType, PushExponent, UIPalette},
+    data::{NumericType, PushExponent, UIPalette},
     engine,
 };
 use easy_cast::{Cast as _, CastApprox as _, CastTo as _, Nearest};
@@ -17,7 +17,7 @@ use super::{DVec2, Instant};
 
 impl super::Controller {
     pub(super) fn perturb_implemented(&self) -> bool {
-        self.state.algorithm == Algorithm::Mandelbrot && self.state.exponent.is_two()
+        self.state.perturbation_implemented()
     }
 
     pub(super) fn busy_lockout(&self) -> bool {
@@ -145,7 +145,9 @@ impl super::Controller {
         if self.inspector.active && self.inspector.stale {
             self.update_inspector();
         }
-        self.shader_constants.update(&self.state); // ESR checks whether the constants have changed every frame
+        // ESR checks whether the constants have changed every frame
+        self.shader_constants
+            .update(&self.state, self.perturbation_mode);
     }
 
     #[allow(clippy::float_cmp)]

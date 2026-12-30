@@ -172,7 +172,7 @@ fn fragment_constants_wgsl_definition_matches_contract() {
             ("flags", ExpectedType::NamedStruct("WgslFlags")),
             ("viewport_zoom", ExpectedType::F32),
             ("max_iter", ExpectedType::U32),
-            ("padding", ExpectedType::U32),
+            ("ref_len", ExpectedType::U32),
         ],
     );
 }

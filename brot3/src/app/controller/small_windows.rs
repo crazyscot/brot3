@@ -180,7 +180,12 @@ impl super::Controller {
                 .set_directory(self.default_load_save_dir(dirs::picture_dir))
                 .set_file_name(&default_filename);
 
-            let perturbation_points = self.perturbation.points.clone();
+            // The points are stale if we have since left perturbation mode
+            let perturbation_points = if self.perturbation_mode {
+                self.perturbation.points.clone()
+            } else {
+                Vec::new()
+            };
             let state = self.state.clone();
             let save_busy = Arc::clone(&self.save_busy);
 

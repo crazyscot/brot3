@@ -29,8 +29,9 @@ const MAIN_CS: &str = include_str!("fragments/main_cs.wgsl");
 const COLOUR_SHARED: &str = include_str!("fragments/colour.wgsl");
 const COMPLEX_SHARED: &str = include_str!("fragments/complex.wgsl");
 
+const PERTURB: &str = include_str!("fragments/perturb.wgsl");
+
 const VARIANT_STANDARD: &str = include_str!("fragments/variant_standard.wgsl");
-const VARIANT_MANDELBROT_POW2_DEEP: &str = VARIANT_STANDARD; // TODO: becomes mandelbrot_pow2_deep.wgsl
 
 #[must_use]
 /// Assembles and returns the WGSL shader code for the given shader type and key.
@@ -43,7 +44,6 @@ pub fn shader_source_for(typ: ShaderType, key: ShaderKey) -> String {
     };
     let variant_fragment = match variant {
         ShaderVariant::Standard => VARIANT_STANDARD,
-        ShaderVariant::MandelbrotPow2Deep => VARIANT_MANDELBROT_POW2_DEEP,
     };
 
     [
@@ -57,6 +57,8 @@ pub fn shader_source_for(typ: ShaderType, key: ShaderKey) -> String {
         COLOUR_SHARED,
         "\n",
         COMPLEX_SHARED,
+        "\n",
+        PERTURB,
         "\n",
         variant_fragment,
         "\n",
@@ -84,19 +86,26 @@ impl ShaderConstants {
     pub const SMOOTH_COLOURING: &'static str = "SMOOTH_COLOURING";
     pub const BRIGHTNESS_STYLE: &'static str = "BRIGHTNESS_STYLE";
     pub const ALGORITHM: &'static str = "ALGORITHM";
+    pub const PERTURBATION: &'static str = "PERTURBATION";
 
     #[must_use]
     pub fn borrowed(&self) -> Cow<'_, [ShaderConst]> {
         Cow::Borrowed(&self.constants)
     }
 
-    pub fn update(&mut self, from: &UiState) {
+    /// Updates the constants to match the given state.
+    ///
+    /// `perturbation_mode` is a request; it is only honoured where the shader implements it.
+    pub fn update(&mut self, from: &UiState, perturbation_mode: bool) {
         self.constants[0].1 = f32::from(from.exponent).into();
         self.constants[1].1 = f64::from(u32::from(from.exponent.typ.0 == NumericType::Integer));
         self.constants[2].1 = from.palette.colourer.into();
         self.constants[3].1 = f64::from(u32::from(from.palette.smooth_colour));
         self.constants[4].1 = from.palette.brightness_style.into();
         self.constants[5].1 = from.algorithm.into();
+        self.constants[6].1 = f64::from(u32::from(
+            perturbation_mode && from.perturbation_implemented(),
+        ));
     }
 }
 
@@ -128,6 +137,7 @@ impl Default for ShaderConstants {
                 (Self::SMOOTH_COLOURING, u32::from(true).into()),
                 (Self::BRIGHTNESS_STYLE, Modifier::Standard.into()),
                 (Self::ALGORITHM, Algorithm::Mandelbrot.into()),
+                (Self::PERTURBATION, 0.0),
             ],
         }
     }
@@ -148,7 +158,7 @@ impl Default for OverrideConstants {
 impl From<&UiState> for ShaderConstants {
     fn from(state: &UiState) -> Self {
         let mut constants = ShaderConstants::default();
-        constants.update(state);
+        constants.update(state, state.viewport_zoom.requires_perturbation_mode());
         constants
     }
 }
@@ -182,7 +192,7 @@ mod tests {
             (Exponent::Integer(3), [3.0, 1.0]),
         ] {
             state.exponent = exponent.into();
-            constants.update(&state);
+            constants.update(&state, false);
             assert_eq!(
                 &constants.borrowed()[..2],
                 &[
@@ -191,6 +201,28 @@ mod tests {
                 ]
             );
         }
+    }
+
+    #[test]
+    fn perturbation_override_only_set_where_implemented() {
+        let perturbation = |state: &UiState, requested| {
+            let mut constants = ShaderConstants::default();
+            constants.update(state, requested);
+            constants
+                .borrowed()
+                .iter()
+                .find_map(|&(k, v)| (k == ShaderConstants::PERTURBATION).then_some(v))
+        };
+        let mut state = UiState::default();
+        assert_eq!(perturbation(&state, true), Some(1.0));
+        assert_eq!(perturbation(&state, false), Some(0.0));
+
+        state.exponent = Exponent::Integer(3).into();
+        assert_eq!(perturbation(&state, true), Some(0.0));
+
+        state.exponent = Exponent::Integer(2).into();
+        state.algorithm = Algorithm::Mandelbar;
+        assert_eq!(perturbation(&state, true), Some(0.0));
     }
 
     #[test]
