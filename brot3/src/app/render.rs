@@ -24,6 +24,7 @@ pub(crate) fn main(args: &Args) -> Result<(), MainError> {
             &mut perturbation_points,
             &state.viewport_translate,
             state.algorithm,
+            state.exponent,
             state.max_iter,
             state.precision_bits(),
         );

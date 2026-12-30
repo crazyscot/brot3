@@ -4,7 +4,7 @@ use std::{hint::black_box, sync::LazyLock};
 
 use brot3::{
     BigComplexExt as _, CBig,
-    data::{Algorithm, FragmentConstants, PointResult},
+    data::{Algorithm, FragmentConstants, PointResult, PushExponent},
     engine::{self, AlgorithmDetail as _, MandelbrotPerturbed, RunningConstants, RunningVariables},
     maths::Power2,
     shader::OverrideConstants,
@@ -71,6 +71,7 @@ fn reference_points(c: &mut Criterion) {
                     &mut points,
                     s,
                     Algorithm::Mandelbrot,
+                    PushExponent::default(),
                     MAXITER_REFPOINTS.cast(),
                     192,
                 );
@@ -90,6 +91,7 @@ fn iterate_perturbed(c: &mut Criterion) {
         &mut reference_points,
         &state.viewport_translate,
         Algorithm::Mandelbrot,
+        PushExponent::default(),
         MAXITER_REFPOINTS.cast(),
         state.precision_bits(),
     );

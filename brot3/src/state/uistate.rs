@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use super::{Error, ViewportZoom};
 use crate::{
     BigComplexExt as _, CBig, DVec2, UVec2,
-    data::{Algorithm, Flags, FragmentConstants, PushExponent, UIPalette},
+    data::{Algorithm, Flags, FragmentConstants, NumericType, PushExponent, UIPalette},
     engine::NOMINAL_WINDOW_SIZE,
     shader::OverrideConstants,
 };
@@ -133,7 +133,8 @@ impl UiState {
     /// Is perturbation mode implemented for this algorithm and exponent?
     #[must_use]
     pub fn perturbation_implemented(&self) -> bool {
-        self.algorithm == Algorithm::Mandelbrot && self.exponent.is_two()
+        let integer_power = *self.exponent.typ == NumericType::Integer || self.exponent.is_two();
+        self.algorithm == Algorithm::Mandelbrot && integer_power
     }
 
     /// Replaces this struct with the other, except for the unserialised fields (which are

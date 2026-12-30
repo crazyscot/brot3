@@ -3,7 +3,7 @@
 use std::{path::Path, time::Instant};
 
 use brot3::app::compute::ComputeController;
-use brot3::data::{Exponent, Modifier};
+use brot3::data::{Exponent, Modifier, PushExponent};
 use brot3::{data::FragmentConstants, state::UiState};
 use glam::uvec2;
 
@@ -186,16 +186,34 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
         );
     };
 
-    // (description, centre, zoom, max_iter, compare with CPU)
+    // (description, exponent, centre, zoom, max_iter, compare with CPU)
+    // The centres for powers 3 and 7 are Misiurewicz points, so have detail at any depth.
     let cases = [
         // Too deep for direct f32 iteration, so compare with the CPU implementation
-        ("deep", glam::dvec2(0.0, 1.0), 1e20, 1000, true),
+        ("deep", 2, glam::dvec2(0.0, 1.0), 1e20, 1000, true),
+        (
+            "deep cubic",
+            3,
+            glam::dvec2(0.340_625_019_316_606_4, 1.271_229_878_418_706_3),
+            1e12,
+            1000,
+            true,
+        ),
+        (
+            "deep septic",
+            7,
+            glam::dvec2(0.921_832_915_338_704_2, 0.322_563_288_047_471),
+            1e12,
+            1000,
+            true,
+        ),
         // The reference orbit escapes early, so pixels must rebase at its end. Compare with direct
         // iteration.
-        ("short reference", glam::dvec2(0.5, 0.0), 0.3, 100, false),
+        ("short reference", 2, glam::dvec2(0.5, 0.0), 0.3, 100, false),
     ];
-    for (name, centre, zoom, max_iter, compare_cpu) in cases {
+    for (name, exponent, centre, zoom, max_iter, compare_cpu) in cases {
         let state = UiState {
+            exponent: PushExponent::try_from(exponent)?,
             viewport_translate: CBig::try_from_dvec2(centre)?,
             viewport_zoom: zoom.into(),
             viewport_size: size,
@@ -207,6 +225,7 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
             &mut points,
             &state.viewport_translate,
             state.algorithm,
+            state.exponent,
             state.max_iter,
             state.precision_bits(),
         );

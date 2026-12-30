@@ -35,7 +35,7 @@ use core::marker::PhantomData;
 
 use crate::{
     Complex, Vec2,
-    data::{Algorithm, BoundaryClass, Flags, FragmentConstants, PointResult},
+    data::{Algorithm, BoundaryClass, Flags, FragmentConstants, PointResult, PushExponent},
     maths::Exponentiator,
 };
 
@@ -609,18 +609,16 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     // https://fractalforums.org/fractal-mathematics-and-new-theories/28/another-solution-to-perturbation-glitches/4360
 
     // let params = &consts.modifiers;
-    // let exponent = &consts.exponentiator;
-    // let power = exponent.power();
-    let mut dz_p = vars.dz_perturb;
+    let exponent = consts.exponentiator;
+    let power = exponent.power();
 
-    // Here's our old friend z := z^n + c, in perturbation form:
-    // TODO: Do the maths for non-2 exponents.
-    // dz_p = 2.0 * dz_p * Complex::from(consts.reference_points[vars.ref_iter]) + dz_p * dz_p
-    dz_p = dz_p * (2.0 * vars.next_refpoint + dz_p) + consts.dc;
+    // Here's our old friend z := z^n + c, in perturbation form. Only integer powers are supported.
+    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+    let n = power as u32;
+    let dz_p = crate::maths::power_delta(vars.next_refpoint, vars.dz_perturb, n) + consts.dc;
 
-    // TODO: Non-2 exponents are not yet verified.
     if vars.boundary == BoundaryClass::Indeterminate {
-        vars.dz_dist = 2.0 * *z_io * vars.dz_dist + 1.0;
+        vars.dz_dist = power * exponent.apply_power_minus_1_to(*z_io) * vars.dz_dist + 1.0;
         if vars.dz_dist.re.is_infinite() | vars.dz_dist.im.is_infinite() {
             vars.boundary = BoundaryClass::VeryClose;
         }
@@ -692,12 +690,17 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
     points: &mut Vec<Vec2>,
     centre: &CBig,
     algorithm: Algorithm,
+    exponent: PushExponent,
     max_iter: u32,
     precision_bits: usize,
 ) {
     use dashu_float::{FBig, round::mode as RoundingMode};
 
     use crate::BigComplexExt as _;
+
+    // Perturbation is only implemented for integer powers
+    #[allow(clippy::cast_possible_truncation)]
+    let power = f32::from(exponent) as i32;
 
     points.clear();
     let modifiers = AlgorithmModifiers::from(algorithm);
@@ -724,8 +727,7 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
         }
 
         // <<< This is iterate_algorithm
-        // TODO: Implement powers other than 2 (requires support in BigComplex)
-        z = z.sqr();
+        z = z.powi(power.into());
 
         if iter_mod_active {
             use dashu::base::Sign;
@@ -759,7 +761,7 @@ mod tests {
     use crate::data::BoundaryClass;
     use crate::{
         Vec2,
-        data::{Algorithm, FragmentConstants, PushExponent, UIPalette},
+        data::{Algorithm, FragmentConstants, UIPalette},
         engine,
         shader::OverrideConstants,
         util::Size,
@@ -831,6 +833,7 @@ mod tests {
             &mut ref_points,
             &centre_big,
             Algorithm::Mandelbrot,
+            ovc.exponent,
             consts.max_iter,
             // enough for the deepest zoom step below
             192,

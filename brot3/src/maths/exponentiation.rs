@@ -81,6 +81,33 @@ macro_rules! int_powers {
 
 int_powers!(2, 3, 4, 5, 6);
 
+/// Computes `(z + dz)^n - z^n`, the heart of perturbation theory, without the catastrophic
+/// cancellation of a direct subtraction. `n` must be at least 1.
+///
+/// This follows the square-and-multiply chain for `z^n`, carrying the difference
+/// `D_k = (z + dz)^k - z^k` alongside `z^k`:
+/// * `D_2k = D_k (2 z^k + D_k)`
+/// * `D_(k+1) = D_k (z + dz) + z^k dz`
+///
+/// Keep in step with `power_delta()` in perturb.wgsl.
+#[doc(hidden)]
+#[inline]
+#[must_use]
+pub fn power_delta(z: Complex, dz: Complex, n: u32) -> Complex {
+    let w = z + dz;
+    let mut diff = dz;
+    let mut zk = z;
+    for bit in (0..n.ilog2()).rev() {
+        diff = diff * (2.0 * zk + diff);
+        zk = zk * zk;
+        if n & (1 << bit) != 0 {
+            diff = diff * w + zk * dz;
+            zk *= z;
+        }
+    }
+    diff
+}
+
 /*
  * We used to have separate IntegerPower, RealPower and ComplexPower structs.
  * Integer benchmarked much slower than Real/ComplexPower on both CPU and GPU.
@@ -171,6 +198,24 @@ mod tests {
             assert_eq!(log2, f32::conv(i).log2());
             assert_eq!(z.im, 0.0);
             assert_eq!(z.re, 2.0_f32.powi(i));
+        }
+    }
+
+    #[test]
+    fn power_delta_matches_direct_subtraction() {
+        use abels_complex::Complex as C;
+        let pow = |z: C<f64>, n| (1..n).fold(z, |acc, _| acc * z);
+        let (z, dz) = (Complex::new(-0.7, 0.6), Complex::new(0.01, -0.02));
+        let z64 = C::new(f64::from(z.re), f64::from(z.im));
+        let w64 = z64 + C::new(f64::from(dz.re), f64::from(dz.im));
+        for n in 1..=20 {
+            let expected = pow(w64, n) - pow(z64, n);
+            let actual = super::power_delta(z, dz, n);
+            let error = (C::new(f64::from(actual.re), f64::from(actual.im)) - expected).abs();
+            assert!(
+                error <= expected.abs() * 1e-5,
+                "n={n}: {actual} vs {expected}"
+            );
         }
     }
 

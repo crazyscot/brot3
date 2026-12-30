@@ -45,7 +45,7 @@ impl super::Controller {
                     .frame(egui::Frame::window(&ctx.global_style()).fill(egui::Color32::DARK_RED).inner_margin(10.0))
                     .show(ctx, |ui| {
                         let _ = ui.label(
-                        "Perturbation mode is not yet implemented here. Only Mandelbrot at power 2 is currently supported.",
+                        "Perturbation mode is not yet implemented here. Only the Mandelbrot set with integer powers is currently supported.",
                     );
                 });
         }
@@ -232,6 +232,7 @@ impl super::Controller {
             &mut dest,
             &self.state.viewport_translate,
             self.state.algorithm,
+            self.state.exponent,
             self.state.max_iter,
             self.state.precision_bits(),
         );

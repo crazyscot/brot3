@@ -218,6 +218,9 @@ mod tests {
         assert_eq!(perturbation(&state, false), Some(0.0));
 
         state.exponent = Exponent::Integer(3).into();
+        assert_eq!(perturbation(&state, true), Some(1.0));
+
+        state.exponent = Exponent::Real(2.5).into();
         assert_eq!(perturbation(&state, true), Some(0.0));
 
         state.exponent = Exponent::Integer(2).into();

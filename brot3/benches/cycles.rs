@@ -99,6 +99,7 @@ fn reference_points(centre: CBig) {
         &mut points,
         &centre,
         Algorithm::Mandelbrot,
+        PushExponent::default(),
         MAXITER_REFPOINTS.cast(),
         192,
     );
@@ -118,6 +119,7 @@ impl PerturbedSetup<'_> {
             &mut reference_points,
             &state.viewport_translate,
             Algorithm::Mandelbrot,
+            PushExponent::default(),
             MAXITER_REFPOINTS.cast(),
             state.precision_bits(),
         );

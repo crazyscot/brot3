@@ -1,13 +1,15 @@
 #![allow(missing_docs)]
 
+use std::f64::consts::TAU;
+
 use brot3::{
     BigComplexExt as _, CBig,
-    data::{Flags, FragmentConstants},
+    data::{Flags, FragmentConstants, PushExponent},
     engine,
     shader::OverrideConstants,
     state::ViewportZoom,
 };
-use glam::{Vec2, vec2};
+use glam::{DVec2, Vec2, dvec2, vec2};
 
 /// Sets up a render centred on the real axis, with its high-precision reference orbit
 fn reference_at(re: f64, max_iter: u32) -> (FragmentConstants, Vec<Vec2>) {
@@ -16,6 +18,7 @@ fn reference_at(re: f64, max_iter: u32) -> (FragmentConstants, Vec<Vec2>) {
         &mut points,
         &CBig::try_new(re, 0.0).unwrap(),
         OverrideConstants::default().algorithm,
+        PushExponent::default(),
         max_iter,
         128,
     );
@@ -37,6 +40,7 @@ fn reference_orbit_does_not_depend_on_centre_precision() {
             &mut points,
             centre,
             OverrideConstants::default().algorithm,
+            PushExponent::default(),
             50,
             128,
         );
@@ -80,6 +84,92 @@ fn perturbed_pixel_outlasting_reference_matches_direct() {
         direct.iters_whole(),
         "perturbed={perturbed:?} direct={direct:?}"
     );
+}
+
+/// A Misiurewicz point of `z^n + c`, i.e. a point on the boundary of the set with structure at
+/// every scale: `z_2 = w z_1`, where `w` is an n'th root of unity, so `z_3 = z_2`.
+fn boundary_point(n: i32) -> DVec2 {
+    let omega = DVec2::from_angle(TAU / f64::from(n));
+    let w = omega - DVec2::X;
+    let k = f64::from(n - 1);
+    DVec2::from_angle(w.to_angle() / k) * w.length().powf(1.0 / k)
+}
+
+#[test]
+fn perturbed_integer_powers_match_direct_f64() {
+    // Deep enough to need perturbation, but shallow enough for f64 to be a reliable reference
+    const SPACING: f64 = 1e-10;
+    const MAX_ITER: u32 = 1000;
+
+    for n in [2, 3, 4, 7, 20] {
+        let centre = boundary_point(n);
+        let ovc = OverrideConstants {
+            exponent: PushExponent::try_from(n).unwrap(),
+            ..Default::default()
+        };
+        let mut points = vec![];
+        engine::mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            &CBig::try_new(centre.x, centre.y).unwrap(),
+            ovc.algorithm,
+            ovc.exponent,
+            MAX_ITER,
+            128,
+        );
+        let constants = FragmentConstants {
+            flags: Flags::PERTURBATION_MODE.into(),
+            max_iter: MAX_ITER,
+            ..Default::default()
+        };
+
+        let direct = |c: DVec2| {
+            let mut z = DVec2::ZERO;
+            let mut iters = 0;
+            while iters < MAX_ITER && z.length_squared() < 100.0 {
+                z = (1..n).fold(z, |acc, _| acc.rotate(z)) + c;
+                iters += 1;
+            }
+            iters
+        };
+        let mut counts = vec![];
+        let mut mismatches = 0;
+        for y in -10..10 {
+            for x in -10..10 {
+                #[allow(clippy::cast_possible_truncation)]
+                let offset = (dvec2(f64::from(x) + 0.5, f64::from(y) + 0.5) * SPACING).as_vec2();
+                let c = centre + offset.as_dvec2();
+                let expected = direct(c);
+                // Some pixels are so chaotic that even rounding errors change the answer.
+                // Skip any which are not stable under a sub-pixel jitter.
+                let jitter = SPACING * 1e-3;
+                if [DVec2::X, DVec2::Y, DVec2::NEG_X, DVec2::NEG_Y]
+                    .iter()
+                    .any(|&d| direct(c + d * jitter) != expected)
+                {
+                    continue;
+                }
+
+                let result = engine::render(&constants, &ovc, offset, &points);
+                let actual = if result.inside() {
+                    MAX_ITER
+                } else {
+                    result.iters_whole()
+                };
+                mismatches += usize::from(actual != expected);
+                counts.push(expected);
+            }
+        }
+        println!("n={n}: {mismatches}/{} stable pixels differ", counts.len());
+        assert!(
+            counts.len() > 200 && counts.iter().any(|&i| i != counts[0]),
+            "n={n}: featureless or unstable test area"
+        );
+        assert!(
+            mismatches * 100 <= counts.len(),
+            "n={n}: {mismatches}/{} stable pixels differ",
+            counts.len()
+        );
+    }
 }
 
 #[test]
