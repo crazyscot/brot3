@@ -117,21 +117,16 @@ struct Inspector {
 
 impl Controller {
     pub(crate) fn new(options: &Args) -> Self {
-        let mut state = BrotUiState::from(options);
         let mut error_message = None;
-        // Save file overrides CLI options
-        if let Some(path) = options.input.as_ref() {
-            match BrotUiState::load_magic(path) {
-                Ok(s) => {
-                    state = s;
-                }
-                Err(e) => {
-                    log::error!("Failed to load position from '{}': {e}", path.display());
-                    error_message = Some(format!("Failed to load position: {e}"));
-                    // Fall back to the default state
-                }
-            }
-        }
+        let state = options.initial_state().unwrap_or_else(|e| {
+            // Only loading the input file can fail
+            log::error!("Failed to load position: {e}");
+            error_message = Some(format!("Failed to load position: {e}"));
+            // Fall back to the default state, still honouring the arguments
+            let mut state = BrotUiState::default();
+            options.apply_to(&mut state);
+            state
+        });
 
         let mut c = Self {
             state,

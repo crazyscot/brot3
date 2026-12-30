@@ -5,9 +5,9 @@ use std::{path::PathBuf, str::FromStr};
 
 use crate::{
     BigComplexExt, CBig,
-    data::{Algorithm, Colourer, Modifier, PushExponent, RenderMode, UIPalette},
+    data::{Algorithm, Colourer, Modifier, PushExponent, RenderMode},
     engine::DEFAULT_FRACTAL_PLANE_SIZE,
-    state::UiState,
+    state::{self, UiState},
     util::Size,
 };
 use clap::builder::{
@@ -31,41 +31,38 @@ pub(crate) struct Args {
     #[arg(long)]
     pub no_controls: bool,
 
-    /// Selects the fractal algorithm to use
+    /// Selects the fractal algorithm to use (default: Mandelbrot)
     #[arg(
         short = 'F',
         long,
         alias = "fractal",
         value_name = "NAME",
-        default_value = "Mandelbrot",
         help_heading("Fractal")
     )]
-    pub fractal: Algorithm,
+    pub fractal: Option<Algorithm>,
 
-    /// Selects the colouring algorithm to use
+    /// Selects the colouring algorithm to use (default: Neon2)
     #[arg(
         short = 'C',
         long,
         alias = "colorer",
         value_name = "NAME",
-        default_value = "Neon2",
         help_heading("Colouring")
     )]
-    pub colourer: Colourer,
+    pub colourer: Option<Colourer>,
 
     /// Specifies discrete colouring (default: smooth)
     #[arg(short = 'd', long, help_heading("Colouring"))]
     pub discrete_colour: bool,
 
-    /// Selects the brightness rendering style to use
+    /// Selects the brightness rendering style to use (default: Standard)
     #[arg(
         long,
         alias = "color-brightness-style",
         value_name = "NAME",
-        default_value = "Standard",
         help_heading("Colouring")
     )]
-    pub brightness_style: Modifier,
+    pub brightness_style: Option<Modifier>,
 
     /// Overrides the point cache size autodetection, in the format "x,y" (e.g. "1920,1080")
     ///
@@ -76,17 +73,16 @@ pub(crate) struct Args {
     #[arg(long, value_name = "WIDTH,HEIGHT")]
     pub cache_size: Option<LocalUVec2>,
 
-    /// Uses parameters in the given file on startup, instead of the default.
+    /// Uses parameters in the given file on startup, instead of the defaults.
     ///
-    /// Using this option causes --fractal and styling options to be ignored.
+    /// Any fractal and colouring arguments given override the values in the file.
     #[arg(short = 'i', long, value_name = "FILENAME")]
     pub input: Option<PathBuf>,
 
     /// Renders the fractal to an image file instead of showing the UI.
     /// This option specifies the output file.
     ///
-    /// This currently requires --input to be set, and will render the same image that would be
-    /// shown in the UI.
+    /// This will render the same image that would be shown in the UI.
     #[arg(short = 'o', long, value_name = "FILENAME")]
     pub output: Option<PathBuf>,
 
@@ -124,15 +120,9 @@ pub(crate) struct Args {
     pub(crate) zoom: Option<f64>,
 
     /// The exponent to use for the fractal algorithm, e.g. 2 for the standard Mandelbrot set, 3
-    /// for the cubic variant, etc.
-    #[arg(
-        short = 'e',
-        long,
-        value_name = "NUMBER",
-        default_value = "2",
-        help_heading("Fractal")
-    )]
-    pub exponent: PushExponent,
+    /// for the cubic variant, etc. (default: 2)
+    #[arg(short = 'e', long, value_name = "NUMBER", help_heading("Fractal"))]
+    pub exponent: Option<PushExponent>,
 
     #[arg(
         short = 'Z',
@@ -220,24 +210,43 @@ impl From<LocalUVec2> for glam::UVec2 {
     }
 }
 
-impl From<&Args> for UiState {
-    fn from(args: &Args) -> Self {
-        UiState {
-            algorithm: args.fractal,
-            palette: UIPalette::default()
-                .with_colourer(args.colourer)
-                .with_smooth_colour(!args.discrete_colour)
-                .with_brightness(args.brightness_style),
-            max_iter: args.max_iterations.unwrap_or(UiState::default().max_iter),
-            viewport_translate: args.centre.as_ref().map_or(
-                UiState::default().viewport_translate,
-                std::clone::Clone::clone,
-            ),
-            viewport_zoom: args.zoom.map_or(UiState::default().viewport_zoom, |z| {
-                (z / DEFAULT_FRACTAL_PLANE_SIZE).into()
-            }),
-            exponent: args.exponent,
-            ..UiState::default()
+impl Args {
+    /// The state to start with: the system defaults, overlaid with the input file (if given),
+    /// overlaid with any arguments given.
+    pub(crate) fn initial_state(&self) -> Result<UiState, state::Error> {
+        let mut state = match &self.input {
+            Some(path) => UiState::load_magic(path)?,
+            None => UiState::default(),
+        };
+        self.apply_to(&mut state);
+        Ok(state)
+    }
+
+    /// Overwrites those parts of `state` for which an argument was given.
+    pub(crate) fn apply_to(&self, state: &mut UiState) {
+        if let Some(algorithm) = self.fractal {
+            state.algorithm = algorithm;
+        }
+        if let Some(colourer) = self.colourer {
+            state.palette.colourer = colourer;
+        }
+        if self.discrete_colour {
+            state.palette.smooth_colour = false;
+        }
+        if let Some(style) = self.brightness_style {
+            state.palette.brightness_style = style;
+        }
+        if let Some(max_iter) = self.max_iterations {
+            state.max_iter = max_iter;
+        }
+        if let Some(centre) = &self.centre {
+            state.viewport_translate = centre.clone();
+        }
+        if let Some(zoom) = self.zoom {
+            state.viewport_zoom = (zoom / DEFAULT_FRACTAL_PLANE_SIZE).into();
+        }
+        if let Some(exponent) = self.exponent {
+            state.exponent = exponent;
         }
     }
 }
@@ -275,3 +284,52 @@ pub(crate) const CLAP_STYLES: Styles = Styles::styled()
             .fg_color(Some(Color::Ansi(AnsiColor::Green))),
     )
     .placeholder(Style::new().fg_color(Some(Color::Ansi(AnsiColor::Cyan))));
+
+#[cfg(test)]
+mod tests {
+    use clap::Parser as _;
+
+    use super::Args;
+    use crate::{
+        data::{Algorithm, Colourer, Modifier, PushExponent},
+        state::UiState,
+    };
+
+    fn saved_state() -> UiState {
+        let mut state = UiState {
+            algorithm: Algorithm::Celtic,
+            max_iter: 1234,
+            exponent: PushExponent::try_from(3).unwrap(),
+            ..Default::default()
+        };
+        state.palette.colourer = Colourer::Mandy;
+        state.palette.brightness_style = Modifier::Filaments;
+        state.palette.smooth_colour = false;
+        state.palette.gradient = 2.0;
+        state
+    }
+
+    #[test]
+    fn absent_args_change_nothing() {
+        let mut state = saved_state();
+        Args::parse_from(["brot3"]).apply_to(&mut state);
+        assert_eq!(state, saved_state());
+        assert_eq!(
+            Args::parse_from(["brot3"]).initial_state().unwrap(),
+            UiState::default()
+        );
+        assert_eq!(UiState::default().palette.colourer, Colourer::Neon2);
+    }
+
+    #[test]
+    fn given_args_override_only_their_own_fields() {
+        let mut state = saved_state();
+        // Explicitly giving a default value still overrides
+        Args::parse_from(["brot3", "-C", "Neon2", "-e", "2", "-I", "99"]).apply_to(&mut state);
+        let mut expected = saved_state();
+        expected.palette.colourer = Colourer::Neon2;
+        expected.exponent = PushExponent::default();
+        expected.max_iter = 99;
+        assert_eq!(state, expected);
+    }
+}

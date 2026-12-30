@@ -1,6 +1,5 @@
 //! CLI rendering mode
 
-use crate::state::UiState;
 use env_logger::Env;
 
 use crate::app::{MainError, cli::Args, save::do_save_image};
@@ -16,12 +15,7 @@ pub enum RenderError {
 pub(crate) fn main(args: &Args) -> Result<(), MainError> {
     let _ = env_logger::Builder::from_env(Env::default().default_filter_or("warn")).try_init();
 
-    let mut state = if let Some(input) = args.input.as_ref() {
-        log::debug!("Loading input file: {}", input.display());
-        UiState::load_magic(input).map_err(RenderError::LoadFailed)?
-    } else {
-        UiState::default()
-    };
+    let mut state = args.initial_state().map_err(RenderError::LoadFailed)?;
 
     state.viewport_size = args.size.unwrap_or_default().as_uvec2();
     let mut perturbation_points: Vec<glam::Vec2> = Vec::new();

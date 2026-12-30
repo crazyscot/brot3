@@ -114,6 +114,8 @@ macro_rules! enumdef {
         $(#[$attr:meta])*
         $vis:vis
         $ident:ident
+        // The default variant; if not given, it is the first one
+        $([default = $default:ident])?
         $(#[$first_attr:meta])*
         $first:ident = $first_val:expr,
         $(
@@ -121,7 +123,7 @@ macro_rules! enumdef {
             $variant:ident = $val:expr
         ), +
     ) => {
-        #[derive(Copy, Clone, Debug, Default, PartialEq, NoUninit)]
+        #[derive(Copy, Clone, Debug, PartialEq, NoUninit)]
         #[cfg_attr(
             not(spirv),
             derive(
@@ -136,7 +138,6 @@ macro_rules! enumdef {
         #[repr(u32)]
         $(#[$attr])*
         $vis enum $ident {
-            #[default]
             $(#[$first_attr])*
             #[allow(missing_docs)]
             $first,
@@ -147,7 +148,12 @@ macro_rules! enumdef {
             )+
         }
         impl ConstDefault for $ident {
-            const DEFAULT: Self = Self::$first;
+            const DEFAULT: Self = [$(Self::$default,)? Self::$first][0];
+        }
+        impl Default for $ident {
+            fn default() -> Self {
+                Self::DEFAULT
+            }
         }
         impl std::str::FromStr for $ident {
             type Err = strum::ParseError;
@@ -269,6 +275,7 @@ enumdef!(
 enumdef!(
     /// Colouring algorithm selection
     pub Colourer
+    [default = Neon2]
     /// Fades in from black, then a bright colorful gradient.
     ///
     /// Based on Tony Finch's "Black Fade" colourer

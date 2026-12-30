@@ -21,7 +21,7 @@ Each fragment in the final WGSL serves a separate purpose (fractal algorithm, co
 - easy-shader-runner: Framework for running shader with winit/egui/wgpu (includes a lot of SPIR-V specific logic that is no longer used)
 - xtask: Miscellaneous build helpers
 
-`brot3` has two top-level execution paths in `brot3/src/app/ui_main.rs`: GUI mode and headless render mode. GUI mode instantiates `controller::Controller`, which derives `FragmentConstants` from `UiState` each frame and hands them to `easy-shader-runner`; headless mode currently loads a saved `UiState`, computes perturbation reference points when its zoom requires them, renders via CPU or compute shader, and writes a PNG. Command-line-only rendering and precedence over saved fractal parameters remain intended behavior, not yet implemented.
+`brot3` has two top-level execution paths in `brot3/src/app/ui_main.rs`: GUI mode and headless render mode. GUI mode instantiates `controller::Controller`, which derives `FragmentConstants` from `UiState` each frame and hands them to `easy-shader-runner`; Both modes start from the system defaults, overlay the save file (if given), then overlay any command-line arguments actually given (`Args::initial_state`); headless mode then computes perturbation reference points when its zoom requires them, renders via CPU or compute shader, and writes a PNG.
 
 ### Save file formats
 

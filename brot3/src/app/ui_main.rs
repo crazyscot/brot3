@@ -1,10 +1,7 @@
 use crate::app::error::MainError;
 use crate::app::version::version_string;
 use crate::app::{cli, render};
-use crate::{
-    shader::{self, ShaderKey},
-    state::UiState,
-};
+use crate::shader::{self, ShaderKey};
 
 use clap::Parser;
 /// Main CLI entrypoint
@@ -19,7 +16,9 @@ pub async fn main() -> Result<(), MainError> {
     }
 
     if args.debug_wgsl {
-        let state = UiState::from(&args);
+        let state = args
+            .initial_state()
+            .map_err(render::RenderError::LoadFailed)?;
         let typ = if args.debug_compute {
             crate::shader::ShaderType::Compute
         } else {
