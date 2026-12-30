@@ -1,6 +1,6 @@
 // (c) 2026 Ross Younger
 
-use easy_cast::CastApprox as _;
+use easy_cast::{CastApprox as _, CastTo as _, Ceil};
 use serde::{Deserialize, Serialize};
 
 /// Newtype to centralise the display formatting logic
@@ -50,6 +50,17 @@ impl ViewportZoom {
             v if v < 10000.0 => 1,
             _ => 0,
         }
+    }
+
+    /// The precision, in bits, needed to work with coordinates in a view at this zoom factor.
+    #[must_use]
+    pub fn precision_bits(self, viewport_height: u32) -> usize {
+        // Spare bits for accumulated rounding error, e.g. over a long reference orbit
+        const GUARD_BITS: usize = 64;
+        // Bits needed to tell adjacent pixels apart
+        let pixel_bits = self.0.log2() + f64::from(viewport_height.max(1)).log2();
+        let pixel_bits: usize = pixel_bits.max(0.0).cast_to(Ceil);
+        pixel_bits + GUARD_BITS
     }
 
     /// Does this zoom factor require perturbation mode to render correctly?

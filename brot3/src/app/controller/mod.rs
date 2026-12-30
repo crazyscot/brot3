@@ -368,11 +368,9 @@ impl ControllerTrait for Controller {
         } else if self.dragging {
             let delta =
                 (prev_position - self.mouse_position) / f64::from(self.state.viewport_size.y);
-            self.state
-                .viewport_translate
-                .add_assign_dvec2(delta * self.modifier_key_factor() / self.state.viewport_zoom.0)
-                .unwrap();
-            // We're dealing with finites, so the dvec2 should never fail to convert.
+            self.state.viewport_translate = self
+                .state
+                .point_at_offset(delta * self.modifier_key_factor() / self.state.viewport_zoom.0);
             self.reiterate = true;
         }
     }
@@ -390,11 +388,7 @@ impl ControllerTrait for Controller {
         self.update_zoom_factor(prev_zoom * (1.0 + motion));
         let new_zoom = self.state.viewport_zoom.0;
         let mouse_pos1 = (position - size / 2.) / (new_zoom * size.y);
-        self.state
-            .viewport_translate
-            .add_assign_dvec2(mouse_pos0 - mouse_pos1)
-            .unwrap();
-        // We're dealing with finites, so the dvec2 should never fail to convert.
+        self.state.viewport_translate = self.state.point_at_offset(mouse_pos0 - mouse_pos1);
         self.reiterate = true;
     }
 
@@ -437,11 +431,9 @@ impl Controller {
     #[allow(clippy::missing_panics_doc)]
     fn pixel_address_to_complex(&self, p: DVec2) -> CBig {
         let size = self.state.viewport_size.as_dvec2();
-        CBig::try_from_dvec2(
+        self.state.point_at_offset(
             (p - 0.5 * size) * dvec2(size.x / size.y, 1.0) / self.state.viewport_zoom.0 / size,
         )
-        .unwrap()
-            + &self.state.viewport_translate
     }
 
     fn complex_point_to_pixel(&self, p: &CBig) -> DVec2 {

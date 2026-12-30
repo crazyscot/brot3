@@ -186,6 +186,7 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
             &state.viewport_translate,
             state.algorithm,
             state.max_iter,
+            state.precision_bits(),
         );
 
         let (constants, perturbed) = gpu_render(&state, &points)?;

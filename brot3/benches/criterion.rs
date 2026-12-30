@@ -72,6 +72,7 @@ fn reference_points(c: &mut Criterion) {
                     s,
                     Algorithm::Mandelbrot,
                     MAXITER_REFPOINTS.cast(),
+                    192,
                 );
             });
         },
@@ -90,6 +91,7 @@ fn iterate_perturbed(c: &mut Criterion) {
         &state.viewport_translate,
         Algorithm::Mandelbrot,
         MAXITER_REFPOINTS.cast(),
+        state.precision_bits(),
     );
 
     // viewport pixel size e.g. 1920x1080

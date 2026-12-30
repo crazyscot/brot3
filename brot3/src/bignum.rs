@@ -33,11 +33,13 @@ pub trait BigComplexExt {
     fn try_from_dvec2(value: crate::DVec2) -> Result<Self, <FBig as TryFrom<f64>>::Error>
     where
         Self: Sized;
-    /// Adds a 2D vector with `f64` components to the complex number, updating it in place.
-    fn add_assign_dvec2(
-        &mut self,
-        other: crate::DVec2,
-    ) -> Result<(), <FBig as TryFrom<f64>>::Error>
+    /// Returns a copy with at least the given precision, in bits.
+    /// Existing precision is never reduced.
+    ///
+    /// Precision is otherwise inferred from the value, e.g. a saved `-0.75` loads with only 2 bits,
+    /// and arithmetic is carried out at the greater precision of its operands.
+    #[must_use]
+    fn with_min_precision(&self, bits: usize) -> Self
     where
         Self: Sized;
     /// Custom parser for complex numbers in the format used by brot3
@@ -66,6 +68,15 @@ impl BigComplexExt for crate::CBig {
         Self::try_new(value.x, value.y)
     }
 
+    fn with_min_precision(&self, bits: usize) -> Self {
+        let precision = self.precision().max(bits);
+        let (re, im) = self.clone().into_parts();
+        Self::from_parts(
+            re.with_precision(precision).value(),
+            im.with_precision(precision).value(),
+        )
+    }
+
     fn try_new<T>(re: T, im: T) -> Result<Self, <FBig as TryFrom<T>>::Error>
     where
         Self: Sized,
@@ -74,15 +85,6 @@ impl BigComplexExt for crate::CBig {
         let re = FBig::try_from(re)?;
         let im = FBig::try_from(im)?;
         Ok(Self::from_parts(re, im))
-    }
-
-    fn add_assign_dvec2(&mut self, other: crate::DVec2) -> Result<(), <FBig as TryFrom<f64>>::Error>
-    where
-        Self: Sized,
-    {
-        let temp = Self::try_from_dvec2(other)?;
-        *self += temp;
-        Ok(())
     }
 
     fn from_str_b3(s: &str) -> Result<Self, Self::ParseErr> {

@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 
 use super::{Error, ViewportZoom};
 use crate::{
-    BigComplexExt as _, CBig, UVec2,
+    BigComplexExt as _, CBig, DVec2, UVec2,
     data::{Algorithm, Flags, FragmentConstants, PushExponent, UIPalette},
     engine::NOMINAL_WINDOW_SIZE,
     shader::OverrideConstants,
@@ -109,6 +109,25 @@ impl UiState {
             iteration_cull: consts.flags.contains(Flags::ITERATION_CULL),
             viewport_size: consts.viewport_size.into(),
         })
+    }
+
+    /// The precision, in bits, needed to work with coordinates in the current view.
+    #[must_use]
+    pub fn precision_bits(&self) -> usize {
+        self.viewport_zoom.precision_bits(self.viewport_size.y)
+    }
+
+    /// Returns the point at the given offset from the centre of the view, with enough precision for
+    /// the current zoom. The offset is in complex plane units.
+    ///
+    /// # Panics
+    /// If the offset is not finite.
+    #[must_use]
+    pub fn point_at_offset(&self, offset: DVec2) -> CBig {
+        let offset = CBig::try_from_dvec2(offset).expect("offset must be finite");
+        self.viewport_translate
+            .with_min_precision(self.precision_bits())
+            + offset
     }
 
     /// Is perturbation mode implemented for this algorithm and exponent?
@@ -672,6 +691,28 @@ mod conversion_tests {
         state1.merge(state2);
 
         assert_eq!(state1.max_iter, 1024);
+    }
+
+    #[test]
+    fn small_movements_accumulate_at_any_zoom() {
+        // Well beyond f64 resolution, including a zoom needing more than 256 bits
+        for zoom in [1e20, 1e100] {
+            let pixel = 1.0 / (zoom * 1000.0);
+            for start in [(0.0, 0.0), (-0.5, 0.25), (-1.7497, 0.1)] {
+                let start = CBig::try_new(start.0, start.1).unwrap();
+                let mut state = UiState {
+                    viewport_translate: start.clone(),
+                    viewport_zoom: zoom.into(),
+                    ..test_ui_state()
+                };
+                for _ in 0..1000 {
+                    state.viewport_translate = state.point_at_offset(DVec2::new(pixel, -pixel));
+                }
+                let moved = (state.viewport_translate - &start).as_dvec2();
+                float_eq::assert_float_eq!(moved.x, 1000.0 * pixel, rmax <= 1e-9);
+                float_eq::assert_float_eq!(moved.y, -1000.0 * pixel, rmax <= 1e-9);
+            }
+        }
     }
 
     #[test]

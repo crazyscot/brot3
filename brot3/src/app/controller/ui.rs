@@ -6,7 +6,6 @@ use std::sync::atomic::Ordering;
 
 use crate::data::WgslEnum;
 use crate::{
-    BigComplexExt,
     data::{NumericType, PushExponent, UIPalette},
     engine,
 };
@@ -172,10 +171,9 @@ impl super::Controller {
         }
         let movement = &mut self.movement;
         if movement.translate != DVec2::ZERO {
-            self.state
-                .viewport_translate
-                .add_assign_dvec2(movement.translate * factor / self.state.viewport_zoom.0 * dt)
-                .unwrap();
+            self.state.viewport_translate = self
+                .state
+                .point_at_offset(movement.translate * factor / self.state.viewport_zoom.0 * dt);
             self.reiterate = true;
         }
         if movement.exponent != 0. {
@@ -235,6 +233,7 @@ impl super::Controller {
             &self.state.viewport_translate,
             self.state.algorithm,
             self.state.max_iter,
+            self.state.precision_bits(),
         );
         graphics_context.queue.write_buffer(
             self.perturbation.buffer.as_ref().unwrap(),

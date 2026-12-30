@@ -685,11 +685,15 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
 /// Updates a vector of reference points.
 ///
 /// The vector will be cleared and rewritten.
+///
+/// The orbit is computed with at least `precision_bits` of precision, see
+/// [`UiState::precision_bits`](crate::state::UiState::precision_bits).
 pub fn mandelbrot_perturbed_compute_reference_iters(
     points: &mut Vec<Vec2>,
     centre: &CBig,
     algorithm: Algorithm,
     max_iter: u32,
+    precision_bits: usize,
 ) {
     use dashu_float::{FBig, round::mode as RoundingMode};
 
@@ -700,9 +704,10 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
     let threshold_sq = FBig::<RoundingMode::Zero>::try_from(ESCAPE_THRESHOLD_SQ).unwrap();
 
     // In perturbation mode, we always use the centre of the viewport as the reference
-    // iteration.
+    // iteration. The orbit is computed at the precision of the centre, so make sure that is enough.
+    let centre = centre.with_min_precision(precision_bits);
     let c_inv: CBig; // Holds inverse if needed, else unused.
-    let mut c_to_use = centre;
+    let mut c_to_use = &centre;
     if algorithm == Algorithm::Mandeldrop {
         c_inv = centre.inv();
         c_to_use = &c_inv;
@@ -827,6 +832,8 @@ mod tests {
             &centre_big,
             Algorithm::Mandelbrot,
             consts.max_iter,
+            // enough for the deepest zoom step below
+            192,
         );
 
         let mut run_case = |i| {

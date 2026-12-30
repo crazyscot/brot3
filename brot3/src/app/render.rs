@@ -27,6 +27,7 @@ pub(crate) fn main(args: &Args) -> Result<(), MainError> {
             &state.viewport_translate,
             state.algorithm,
             state.max_iter,
+            state.precision_bits(),
         );
         // do_save_image will set the perturbation_mode flag
     }

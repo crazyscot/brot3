@@ -17,6 +17,7 @@ fn reference_at(re: f64, max_iter: u32) -> (FragmentConstants, Vec<Vec2>) {
         &CBig::try_new(re, 0.0).unwrap(),
         OverrideConstants::default().algorithm,
         max_iter,
+        128,
     );
     #[allow(clippy::cast_possible_truncation)]
     let constants = FragmentConstants {
@@ -25,6 +26,26 @@ fn reference_at(re: f64, max_iter: u32) -> (FragmentConstants, Vec<Vec2>) {
         ..Default::default()
     };
     (constants, points)
+}
+
+#[test]
+fn reference_orbit_does_not_depend_on_centre_precision() {
+    // Short binary fractions carry very few bits, as they do when loaded from a save file
+    let orbit = |centre: &CBig| {
+        let mut points = vec![];
+        engine::mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            centre,
+            OverrideConstants::default().algorithm,
+            50,
+            128,
+        );
+        points
+    };
+    let exact = CBig::try_new(-0.75, 0.125).unwrap();
+    let low_precision = CBig::from_str_b3("-0.75 + 0.125i").unwrap();
+
+    assert_eq!(orbit(&low_precision), orbit(&exact));
 }
 
 #[test]

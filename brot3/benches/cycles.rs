@@ -94,12 +94,13 @@ fn prep_bigcomplex(filename: &str) -> CBig {
 #[bench::in_set(prep_bigcomplex("../data/m2-minibrot-perturbation-neon.json"))]
 fn reference_points(centre: CBig) {
     let mut points = Vec::with_capacity(MAXITER_REFPOINTS);
-    // Interestingly, we don't need to know the zoom to compute the reference points!
+    // The precision required depends on the zoom; use enough for the deepest zoom supported.
     engine::mandelbrot_perturbed_compute_reference_iters(
         &mut points,
         &centre,
         Algorithm::Mandelbrot,
         MAXITER_REFPOINTS.cast(),
+        192,
     );
 }
 
@@ -118,6 +119,7 @@ impl PerturbedSetup<'_> {
             &state.viewport_translate,
             Algorithm::Mandelbrot,
             MAXITER_REFPOINTS.cast(),
+            state.precision_bits(),
         );
 
         // viewport pixel size e.g. 1920x1080
