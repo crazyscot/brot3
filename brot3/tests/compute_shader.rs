@@ -428,57 +428,89 @@ fn merged_real_power_chaotic_stable_pixels() -> Result<(), Box<dyn std::error::E
     Ok(())
 }
 
-#[test]
-#[allow(clippy::too_many_lines)]
-fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Error>> {
+fn perturbation_gpu_render(
+    state: &UiState,
+    points: &[brot3::data::ReferencePoint],
+) -> Result<(FragmentConstants, Vec<u8>), Box<dyn std::error::Error>> {
     use brot3::data::Flags;
-    use brot3::engine::mandelbrot_perturbed_compute_reference_iters;
-    use brot3::shader::{OverrideConstants, ShaderConstants};
-    use brot3::{BigComplexExt as _, CBig};
+    use brot3::shader::ShaderConstants;
 
+    let size = state.viewport_size;
+    let perturbed = !points.is_empty();
+    let mut constants = FragmentConstants::from(state);
+    constants.flags.set(Flags::NEEDS_REITERATE, true);
+    constants.flags.set(Flags::PERTURBATION_MODE, perturbed);
+    let mut shader_constants = ShaderConstants::default();
+    shader_constants.update(state, perturbed);
+    let mut controller = ComputeController::new(size, 1, state.into(), &shader_constants)?;
+    let mut pixels = Vec::new();
+    let _timings = controller.run(constants, size.extend(1), 1, points, |rgba| {
+        pixels.extend_from_slice(rgba);
+        Ok(())
+    })?;
+    Ok((constants, pixels))
+}
+
+fn assert_similar_pixels(name: &str, tolerance: u8, expected: &[u8], actual: &[u8]) {
+    assert_eq!(actual.len(), expected.len(), "{name}");
+    let expected = expected.as_chunks::<4>().0;
+    let actual = actual.as_chunks::<4>().0;
+    assert!(
+        expected.iter().any(|p| p != &expected[0]),
+        "{name}: featureless test image"
+    );
+    // Allow for differences in float rounding
+    let mismatches = expected
+        .iter()
+        .zip(actual)
+        .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > tolerance))
+        .count();
+    let pixels = expected.len();
+    println!("{name}: {mismatches}/{pixels} pixels differ");
+    assert!(
+        mismatches * 50 < pixels,
+        "{name}: {mismatches}/{pixels} pixels differ"
+    );
+}
+
+fn compare_perturbation(
+    name: &str,
+    state: &UiState,
+    compare_cpu: bool,
+) -> Result<(), Box<dyn std::error::Error>> {
+    let mut points = Vec::new();
+    brot3::engine::mandelbrot_perturbed_compute_reference_iters(
+        &mut points,
+        &state.viewport_translate,
+        state.algorithm,
+        state.exponent,
+        state.max_iter,
+        state.precision_bits(),
+    );
+
+    let (constants, perturbed) = perturbation_gpu_render(state, &points)?;
+    let expected = if compare_cpu {
+        brot3::util::render_frame(
+            &constants,
+            &brot3::shader::OverrideConstants::from(state),
+            &points,
+            false,
+        )
+    } else {
+        perturbation_gpu_render(state, &[])?.1
+    };
+    assert_similar_pixels(name, 8, &expected, &perturbed);
+    Ok(())
+}
+
+#[test]
+fn merged_perturbation_matches_reference_mandelbrot() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3::{BigComplexExt as _, CBig};
     if skip_gpu_in_ci() {
         return Ok(());
     }
 
     let size = uvec2(64, 48);
-    let gpu_render = |state: &UiState, points: &[brot3::data::ReferencePoint]| {
-        let perturbed = !points.is_empty();
-        let mut constants = FragmentConstants::from(state);
-        constants.flags.set(Flags::NEEDS_REITERATE, true);
-        constants.flags.set(Flags::PERTURBATION_MODE, perturbed);
-        let mut shader_constants = ShaderConstants::default();
-        shader_constants.update(state, perturbed);
-        let mut controller = ComputeController::new(size, 1, state.into(), &shader_constants)?;
-        let mut pixels = Vec::new();
-        let _timings = controller.run(constants, size.extend(1), 1, points, |rgba| {
-            pixels.extend_from_slice(rgba);
-            Ok(())
-        })?;
-        Ok::<_, Box<dyn std::error::Error>>((constants, pixels))
-    };
-
-    let assert_similar = |name: &str, tolerance: u8, expected: &[u8], actual: &[u8]| {
-        assert_eq!(actual.len(), expected.len(), "{name}");
-        let expected = expected.as_chunks::<4>().0;
-        let actual = actual.as_chunks::<4>().0;
-        assert!(
-            expected.iter().any(|p| p != &expected[0]),
-            "{name}: featureless test image"
-        );
-        // Allow for differences in float rounding
-        let mismatches = expected
-            .iter()
-            .zip(actual)
-            .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > tolerance))
-            .count();
-        let pixels = expected.len();
-        println!("{name}: {mismatches}/{pixels} pixels differ");
-        assert!(
-            mismatches * 50 < pixels,
-            "{name}: {mismatches}/{pixels} pixels differ"
-        );
-    };
-
     // (description, exponent, centre, zoom, max_iter, compare with CPU)
     // The centres for powers 3 and 7 are Misiurewicz points, so have detail at any depth.
     let cases = [
@@ -559,27 +591,19 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
             max_iter,
             ..UiState::default()
         };
-        let mut points = Vec::new();
-        mandelbrot_perturbed_compute_reference_iters(
-            &mut points,
-            &state.viewport_translate,
-            state.algorithm,
-            state.exponent,
-            state.max_iter,
-            state.precision_bits(),
-        );
+        compare_perturbation(name, &state, compare_cpu)?;
+    }
+    Ok(())
+}
 
-        let (constants, perturbed) = gpu_render(&state, &points)?;
-        let expected = if compare_cpu {
-            brot3::util::render_frame(&constants, &OverrideConstants::from(&state), &points, false)
-        } else {
-            gpu_render(&state, &[])?.1
-        };
-
-        assert_similar(name, 8, &expected, &perturbed);
+#[test]
+fn merged_perturbation_matches_reference_mandelbar() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3::{BigComplexExt as _, CBig};
+    if skip_gpu_in_ci() {
+        return Ok(());
     }
 
-    let inverse = |z: glam::DVec2| glam::dvec2(z.x, -z.y) / z.length_squared();
+    let size = uvec2(64, 48);
     for (name, exponent, centre, zoom, compare_cpu) in [
         (
             "mandelbar deep",
@@ -626,24 +650,20 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
             max_iter: 200,
             ..UiState::default()
         };
-        let mut points = Vec::new();
-        mandelbrot_perturbed_compute_reference_iters(
-            &mut points,
-            &state.viewport_translate,
-            state.algorithm,
-            state.exponent,
-            state.max_iter,
-            state.precision_bits(),
-        );
-        let (constants, perturbed) = gpu_render(&state, &points)?;
-        let expected = if compare_cpu {
-            brot3::util::render_frame(&constants, &OverrideConstants::from(&state), &points, false)
-        } else {
-            gpu_render(&state, &[])?.1
-        };
-        assert_similar(name, 8, &expected, &perturbed);
+        compare_perturbation(name, &state, compare_cpu)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn merged_perturbation_matches_reference_mandeldrop() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3::{BigComplexExt as _, CBig};
+    if skip_gpu_in_ci() {
+        return Ok(());
     }
 
+    let size = uvec2(64, 48);
+    let inverse = |z: glam::DVec2| glam::dvec2(z.x, -z.y) / z.length_squared();
     for (name, exponent, centre, zoom, compare_cpu) in [
         (
             "mandeldrop deep",
@@ -700,89 +720,82 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
             max_iter: 400,
             ..UiState::default()
         };
-        let mut points = Vec::new();
-        mandelbrot_perturbed_compute_reference_iters(
-            &mut points,
-            &state.viewport_translate,
-            state.algorithm,
-            state.exponent,
-            state.max_iter,
-            state.precision_bits(),
-        );
-        let (constants, perturbed) = gpu_render(&state, &points)?;
-        let expected = if compare_cpu {
-            brot3::util::render_frame(&constants, &OverrideConstants::from(&state), &points, false)
-        } else {
-            gpu_render(&state, &[])?.1
-        };
-        assert_similar(name, 8, &expected, &perturbed);
+        compare_perturbation(name, &state, compare_cpu)?;
+    }
+    Ok(())
+}
+
+fn compare_modified_algorithm(
+    algorithm: brot3::data::Algorithm,
+    deep_real: glam::DVec2,
+) -> Result<(), Box<dyn std::error::Error>> {
+    use brot3::{BigComplexExt as _, CBig};
+    if skip_gpu_in_ci() {
+        return Ok(());
     }
 
-    for algorithm in [
-        brot3::data::Algorithm::BurningShip,
-        brot3::data::Algorithm::Celtic,
-        brot3::data::Algorithm::Variant,
-        brot3::data::Algorithm::BirdOfPrey,
+    let size = uvec2(64, 48);
+    for (exponent, centre, zoom, compare_cpu) in [
+        (Exponent::Integer(2), glam::dvec2(-2.0, 0.0), 1e8, true),
+        (Exponent::Integer(3), glam::dvec2(-0.5, -0.4), 0.3, false),
+        (Exponent::Real(2.5), glam::dvec2(0.0, 1.0), 0.3, false),
+        (Exponent::Real(2.5), deep_real, 1e7, true),
     ] {
-        let deep_real = match algorithm {
-            brot3::data::Algorithm::BurningShip => {
-                glam::dvec2(-1.147_986_408_264_535, 0.010_823_661_127_288_123)
-            }
-            brot3::data::Algorithm::Celtic => {
-                glam::dvec2(0.361_704_653_322_294_4, -0.012_676_591_337_323_09)
-            }
-            brot3::data::Algorithm::Variant => {
-                glam::dvec2(0.410_946_077_667_767_9, 0.095_659_687_208_099_48)
-            }
-            brot3::data::Algorithm::BirdOfPrey => {
-                glam::dvec2(0.782_834_311_030_747_6, -0.867_481_934_285_957_9)
-            }
-            _ => unreachable!(),
+        let state = UiState {
+            algorithm,
+            exponent: exponent.into(),
+            viewport_translate: CBig::try_from_dvec2(centre)?,
+            viewport_zoom: zoom.into(),
+            viewport_size: size,
+            max_iter: 200,
+            ..UiState::default()
         };
-        for (exponent, centre, zoom, compare_cpu) in [
-            (Exponent::Integer(2), glam::dvec2(-2.0, 0.0), 1e8, true),
-            (Exponent::Integer(3), glam::dvec2(-0.5, -0.4), 0.3, false),
-            (Exponent::Real(2.5), glam::dvec2(0.0, 1.0), 0.3, false),
-            (Exponent::Real(2.5), deep_real, 1e7, true),
-        ] {
-            let state = UiState {
-                algorithm,
-                exponent: exponent.into(),
-                viewport_translate: CBig::try_from_dvec2(centre)?,
-                viewport_zoom: zoom.into(),
-                viewport_size: size,
-                max_iter: 200,
-                ..UiState::default()
-            };
-            let mut points = Vec::new();
-            mandelbrot_perturbed_compute_reference_iters(
-                &mut points,
-                &state.viewport_translate,
-                state.algorithm,
-                state.exponent,
-                state.max_iter,
-                state.precision_bits(),
-            );
-            let (constants, perturbed) = gpu_render(&state, &points)?;
-            let expected = if compare_cpu {
-                brot3::util::render_frame(
-                    &constants,
-                    &OverrideConstants::from(&state),
-                    &points,
-                    false,
-                )
-            } else {
-                gpu_render(&state, &[])?.1
-            };
-            assert_similar(
-                &format!("{algorithm:?} {exponent:?}"),
-                8,
-                &expected,
-                &perturbed,
-            );
-        }
+        compare_perturbation(&format!("{algorithm:?} {exponent:?}"), &state, compare_cpu)?;
+    }
+    Ok(())
+}
+
+#[test]
+fn merged_perturbation_matches_reference_burning_ship() -> Result<(), Box<dyn std::error::Error>> {
+    compare_modified_algorithm(
+        brot3::data::Algorithm::BurningShip,
+        glam::dvec2(-1.147_986_408_264_535, 0.010_823_661_127_288_123),
+    )
+}
+
+#[test]
+fn merged_perturbation_matches_reference_celtic() -> Result<(), Box<dyn std::error::Error>> {
+    compare_modified_algorithm(
+        brot3::data::Algorithm::Celtic,
+        glam::dvec2(0.361_704_653_322_294_4, -0.012_676_591_337_323_09),
+    )
+}
+
+#[test]
+fn merged_perturbation_matches_reference_variant() -> Result<(), Box<dyn std::error::Error>> {
+    compare_modified_algorithm(
+        brot3::data::Algorithm::Variant,
+        glam::dvec2(0.410_946_077_667_767_9, 0.095_659_687_208_099_48),
+    )
+}
+
+#[test]
+fn merged_perturbation_matches_reference_bird_of_prey() -> Result<(), Box<dyn std::error::Error>> {
+    compare_modified_algorithm(
+        brot3::data::Algorithm::BirdOfPrey,
+        glam::dvec2(0.782_834_311_030_747_6, -0.867_481_934_285_957_9),
+    )
+}
+
+#[test]
+fn merged_perturbation_matches_reference_rebasing_parity() -> Result<(), Box<dyn std::error::Error>>
+{
+    use brot3::{BigComplexExt as _, CBig};
+    if skip_gpu_in_ci() {
+        return Ok(());
     }
 
+    let size = uvec2(64, 48);
     let state = UiState {
         algorithm: brot3::data::Algorithm::Variant,
         viewport_translate: CBig::try_new(-0.48, -1.2)?,
@@ -792,7 +805,7 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
         ..UiState::default()
     };
     let mut points = Vec::new();
-    mandelbrot_perturbed_compute_reference_iters(
+    brot3::engine::mandelbrot_perturbed_compute_reference_iters(
         &mut points,
         &state.viewport_translate,
         state.algorithm,
@@ -801,21 +814,30 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
         state.precision_bits(),
     );
     points.truncate(4);
-    let (_, perturbed) = gpu_render(&state, &points)?;
-    let (_, direct) = gpu_render(&state, &[])?;
-    assert_similar("variant rebasing parity", 8, &direct, &perturbed);
+    let (_, perturbed) = perturbation_gpu_render(&state, &points)?;
+    let (_, direct) = perturbation_gpu_render(&state, &[])?;
+    assert_similar_pixels("variant rebasing parity", 8, &direct, &perturbed);
+    Ok(())
+}
+
+#[test]
+fn merged_perturbation_matches_reference_wide_view() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3::shader::OverrideConstants;
+    if skip_gpu_in_ci() {
+        return Ok(());
+    }
 
     // A zoomed-out view, where most pixels escape in only a few iterations, so any disagreement
     // over the smoothed iteration count is obvious
     let state = UiState {
         viewport_zoom: 0.25.into(),
-        viewport_size: size,
+        viewport_size: uvec2(64, 48),
         ..UiState::default()
     };
-    let (constants, gpu) = gpu_render(&state, &[])?;
+    let (constants, gpu) = perturbation_gpu_render(&state, &[])?;
     let cpu = brot3::util::render_frame(&constants, &OverrideConstants::from(&state), &[], false);
     // A tight tolerance, to catch e.g. truncating instead of rounding to 8 bits
-    assert_similar("wide view, CPU vs GPU", 0, &cpu, &gpu);
+    assert_similar_pixels("wide view, CPU vs GPU", 0, &cpu, &gpu);
     Ok(())
 }
 
