@@ -842,6 +842,25 @@ fn merged_perturbation_matches_reference_wide_view() -> Result<(), Box<dyn std::
 }
 
 #[test]
+fn merged_one_lone_coder_matches_cpu() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3::{data::Colourer, shader::OverrideConstants};
+    if skip_gpu_in_ci() {
+        return Ok(());
+    }
+
+    let mut state = UiState {
+        viewport_zoom: 0.25.into(),
+        viewport_size: uvec2(64, 48),
+        ..UiState::default()
+    };
+    state.palette.colourer = Colourer::OneLoneCoder;
+    let (constants, gpu) = perturbation_gpu_render(&state, &[])?;
+    let cpu = brot3::util::render_frame(&constants, &OverrideConstants::from(&state), &[], false);
+    assert_similar_pixels("OneLoneCoder, CPU vs GPU", 8, &cpu, &gpu);
+    Ok(())
+}
+
+#[test]
 #[ignore = "This is a performance test, not a correctness test."]
 fn compute_shader_test() -> Result<(), Box<dyn std::error::Error>> {
     let n_passes = 101;
