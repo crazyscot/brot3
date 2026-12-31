@@ -41,6 +41,7 @@ mod controls;
 mod coords;
 mod keyboard;
 mod menu;
+mod motion;
 mod small_windows;
 mod ui;
 
@@ -52,6 +53,7 @@ pub(crate) struct Controller {
     cache_size: UVec2,
     // Viewport movement
     movement: Movement,
+    motion: motion::Motion,
     // Fractal detail
     perturbation: PerturbationReference,
 
@@ -133,6 +135,7 @@ impl Controller {
             cache_size: options.cache_size.unwrap_or_default().into(),
             // TODO figure out what precision is best; do we need to make it dynamic?
             movement: Movement::default(),
+            motion: motion::Motion::default(),
 
             perturbation: PerturbationReference::default(),
 

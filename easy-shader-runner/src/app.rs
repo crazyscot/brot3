@@ -156,6 +156,7 @@ impl<C: ControllerTrait + Send> App<C> {
         #[cfg(not(target_arch = "wasm32"))]
         gfx.ctx.set_vsync(gfx.ui_state.vsync);
         gfx.ui_state.last_elapsed = gfx.rpass.last_elapsed;
+        gfx.ui_state.last_elapsed_scale = gfx.rpass.last_elapsed_scale;
         gfx.ctx.invalid = false;
 
         // Fullscreen is tricky!

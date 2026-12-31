@@ -3,6 +3,7 @@
 
 use easy_shader_runner::egui::{self, vec2};
 
+use super::motion::MotionResolution;
 use crate::app::widgets::CheckableButton;
 
 macro_rules! checkbox {
@@ -92,6 +93,23 @@ impl super::Controller {
                         ui.separator();
                         checkbox!(ui, self.vsync, "vsync");
                         checkbox!(ui, self.always_reiterate, "Always reiterate");
+                        ui.separator();
+                        ui.menu_button("Motion resolution", |ui| {
+                            for (value, label) in [
+                                (MotionResolution::Auto, "Automatic"),
+                                (MotionResolution::Full, "Full"),
+                                (MotionResolution::Half, "Half"),
+                                (MotionResolution::Quarter, "Quarter"),
+                            ] {
+                                ui.radio_value(&mut self.motion.resolution, value, label);
+                            }
+                            ui.separator();
+                            checkbox!(
+                                ui,
+                                self.motion.always_reiterate_moves,
+                                "Treat \"Always reiterate\" as motion"
+                            );
+                        });
                         ui.separator();
                         if checkbox!(
                             ui,

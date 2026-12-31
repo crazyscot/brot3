@@ -37,14 +37,77 @@ fn vs_main(@builtin(vertex_index) VertexIndex: u32) -> VSOutput {
     return out;
 }
 
+struct Blit {
+    // Sampling limits, so that linear filtering cannot reach outside the rendered region
+    min_uv: vec2<f32>,
+    max_uv: vec2<f32>,
+    // Maps window coordinates to the rendered region
+    scale: vec2<f32>,
+    offset: vec2<f32>,
+};
+
 @group(0) @binding(0) var samp: sampler;
 @group(0) @binding(1) var tex: texture_2d<f32>;
+@group(0) @binding(2) var<uniform> blit: Blit;
 
 @fragment
 fn fs_main(in: VSOutput) -> @location(0) vec4<f32> {
-    return textureSample(tex, samp, in.fragUV);
+    let uv = in.fragUV * blit.scale + blit.offset;
+    return textureSample(tex, samp, clamp(uv, blit.min_uv, blit.max_uv));
 }
 ";
+
+/// Describes where the shader output lies within an offscreen texture. Matches WGSL `Blit`.
+#[repr(C)]
+#[derive(Debug, Clone, Copy, PartialEq, bytemuck::NoUninit)]
+struct BlitParams {
+    min_uv: [f32; 2],
+    max_uv: [f32; 2],
+    scale: [f32; 2],
+    offset: [f32; 2],
+}
+
+/// A viewport within a texture, in pixels
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Region {
+    origin: glam::Vec2,
+    size: glam::Vec2,
+}
+
+impl Region {
+    /// The region to render into, at a fraction of full resolution. It is snapped to whole pixels
+    /// so that we know exactly which texels are written.
+    fn scaled(self, scale: f32) -> Self {
+        if scale < 1.0 {
+            Self {
+                origin: (self.origin * scale).floor(),
+                size: (self.size * scale).round().max(glam::Vec2::ONE),
+            }
+        } else {
+            self
+        }
+    }
+}
+
+impl BlitParams {
+    const FULL: Self = Self {
+        min_uv: [0.0, 0.0],
+        max_uv: [1.0, 1.0],
+        scale: [1.0, 1.0],
+        offset: [0.0, 0.0],
+    };
+
+    /// Parameters to stretch the `rendered` region of a texture over the `target` region
+    fn new(target: Region, rendered: Region, texture_size: glam::Vec2) -> Self {
+        let scale = rendered.size / target.size;
+        Self {
+            min_uv: ((rendered.origin + 0.5) / texture_size).to_array(),
+            max_uv: ((rendered.origin + rendered.size - 0.5) / texture_size).to_array(),
+            scale: scale.to_array(),
+            offset: ((rendered.origin - target.origin * scale) / texture_size).to_array(),
+        }
+    }
+}
 
 #[cfg(feature = "emulate_constants")]
 struct EmulateConstantsBuffer {
@@ -100,8 +163,14 @@ pub(crate) struct RenderPass {
     blit_pipeline: wgpu::RenderPipeline,
     blit_bind_group_layout: wgpu::BindGroupLayout,
     blit_sampler: wgpu::Sampler,
+    blit_buffer: wgpu::Buffer,
+    // The contents of each ping texture
+    ping_blits: [BlitParams; 2],
+    // Render scale of the most recent shader pass
+    pass_scale: f32,
 
     pub(crate) last_elapsed: Option<std::time::Duration>,
+    pub(crate) last_elapsed_scale: f32,
 }
 
 impl RenderPass {
@@ -137,6 +206,16 @@ impl RenderPass {
                                 multisampled: false,
                                 sample_type: wgpu::TextureSampleType::Float { filterable: true },
                                 view_dimension: wgpu::TextureViewDimension::D2,
+                            },
+                            count: None,
+                        },
+                        wgpu::BindGroupLayoutEntry {
+                            binding: 2,
+                            visibility: wgpu::ShaderStages::FRAGMENT,
+                            ty: wgpu::BindingType::Buffer {
+                                ty: wgpu::BufferBindingType::Uniform,
+                                has_dynamic_offset: false,
+                                min_binding_size: None,
                             },
                             count: None,
                         },
@@ -323,8 +402,17 @@ impl RenderPass {
             blit_pipeline,
             blit_bind_group_layout,
             blit_sampler,
+            blit_buffer: ctx.device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("blit-params"),
+                size: size_of::<BlitParams>() as u64,
+                usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::UNIFORM,
+                mapped_at_creation: false,
+            }),
+            ping_blits: [BlitParams::FULL; 2],
+            pass_scale: 1.0,
 
             last_elapsed: None,
+            last_elapsed_scale: 1.0,
         })
     }
 
@@ -399,6 +487,7 @@ impl RenderPass {
             let nanos = (ticks as f64 * f64::from(resolution)) as u64;
             destination_buffer.unmap();
             self.last_elapsed = Some(std::time::Duration::from_nanos(nanos));
+            self.last_elapsed_scale = self.pass_scale;
         }
 
         let state = ctx.surface.get_current_texture();
@@ -456,7 +545,15 @@ impl RenderPass {
         controller: &mut C,
         available_rect: egui::Rect,
         target_ping: Option<usize>,
+        render_scale: f32,
     ) {
+        // Only an offscreen image can be stretched to fit afterwards
+        let scale = if target_ping.is_some() {
+            render_scale.clamp(0.05, 1.0)
+        } else {
+            1.0
+        };
+        self.pass_scale = scale;
         let mut encoder = ctx
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -510,7 +607,23 @@ impl RenderPass {
             // wgpu viewport coordinates so dragging and mouse math remain consistent.
 
             let vp_y = f32::conv_approx(ctx.config.height) - offset.y - size.y;
-            rpass.set_viewport(offset.x, vp_y, size.x, size.y, 0.0, 1.0);
+            let target = Region {
+                origin: glam::vec2(offset.x, vp_y),
+                size,
+            };
+            let rendered = target.scaled(scale);
+            rpass.set_viewport(
+                rendered.origin.x,
+                rendered.origin.y,
+                rendered.size.x,
+                rendered.size.y,
+                0.0,
+                1.0,
+            );
+            if let Some(idx) = target_ping {
+                let texture_size = glam::uvec2(ctx.config.width, ctx.config.height).as_vec2();
+                self.ping_blits[idx] = BlitParams::new(target, rendered, texture_size);
+            }
 
             rpass.set_pipeline(&self.pipelines.render);
             {
@@ -609,6 +722,7 @@ impl RenderPass {
                     controller,
                     available_rect * pixels_per_point,
                     target_ping,
+                    ui_state.render_scale,
                 );
             }
         }
@@ -671,6 +785,11 @@ impl RenderPass {
                 self.current_ping
             };
             let source_view = &views[source_index];
+            ctx.queue.write_buffer(
+                &self.blit_buffer,
+                0,
+                bytemuck::bytes_of(&self.ping_blits[source_index]),
+            );
             let blit_bind_group = ctx.device.create_bind_group(&wgpu::BindGroupDescriptor {
                 layout: &self.blit_bind_group_layout,
                 entries: &[
@@ -681,6 +800,10 @@ impl RenderPass {
                     wgpu::BindGroupEntry {
                         binding: 1,
                         resource: wgpu::BindingResource::TextureView(source_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: self.blit_buffer.as_entire_binding(),
                     },
                 ],
                 label: Some("blit-bind-group"),
@@ -1134,4 +1257,28 @@ fn create_emulate_constants_bind_groups(
             compute: compute_constants_buffer,
         },
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BlitParams, Region};
+    use glam::{Vec2, vec2};
+
+    #[test]
+    fn blit_samples_only_rendered_texels() {
+        let size = vec2(7.0, 5.0);
+        let target = Region {
+            origin: Vec2::ZERO,
+            size,
+        };
+        assert_eq!(target.scaled(1.0), target);
+        assert_eq!(BlitParams::new(target, target, size).scale, [1.0, 1.0]);
+
+        let quarter = target.scaled(0.25);
+        assert_eq!(quarter.size, vec2(2.0, 1.0));
+        let params = BlitParams::new(target, quarter, size);
+        assert_eq!(params.min_uv, [0.5 / 7.0, 0.5 / 5.0]);
+        assert_eq!(params.max_uv, [1.5 / 7.0, 0.5 / 5.0]);
+        assert_eq!(params.scale, [2.0 / 7.0, 1.0 / 5.0]);
+    }
 }

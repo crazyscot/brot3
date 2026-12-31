@@ -98,7 +98,13 @@ impl super::Controller {
                 ui.label(format!("FPS: {}", ui_state.fps()));
                 ui.end_row();
                 if let Some(elapsed) = shader_time {
-                    ui.label(format!("Shader time: {elapsed:.2?}"));
+                    let scale = ui_state.last_elapsed_scale;
+                    let resolution = if scale < 1.0 {
+                        format!(" (at {:.0}% scale)", scale * 100.0)
+                    } else {
+                        String::new()
+                    };
+                    ui.label(format!("Shader time: {elapsed:.2?}{resolution}"));
                     ui.end_row();
                 }
                 if let Some(elapsed) = perturbation_time {

@@ -12,7 +12,7 @@ use crate::{
 use easy_cast::{Cast as _, CastApprox as _, CastTo as _, Nearest};
 use easy_shader_runner::{UiState, egui};
 
-use super::{DVec2, Instant};
+use super::{DVec2, Instant, motion::Activity};
 
 impl super::Controller {
     pub(super) fn perturb_implemented(&self) -> bool {
@@ -33,6 +33,10 @@ impl super::Controller {
         self.render_pass = self.render_pass.wrapping_add(1);
         self.service_channels();
         self.shader_last_elapsed = ui_state.last_elapsed;
+        if let Some(elapsed) = ui_state.last_elapsed {
+            self.motion
+                .record_timing(elapsed, ui_state.last_elapsed_scale);
+        }
 
         if self.perturbation_mode && !self.perturb_implemented() {
             let _ = egui::Window::new("Unimplemented")
@@ -140,7 +144,28 @@ impl super::Controller {
         if reiterate && self.perturbation_mode {
             self.recompute_perturbation(graphics_context);
         }
-        ui_state.suppress_render = !reiterate;
+        let always_counts = self.motion.always_reiterate_moves;
+        let moving = !busy_lockout
+            && if self.always_reiterate {
+                always_counts
+            } else {
+                self.reiterate
+            };
+        let held = busy_lockout
+            || self.dragging
+            || self.movement.translate != DVec2::ZERO
+            || (self.movement.zoom2 - 1.0).abs() > f64::EPSILON
+            || ctx.egui_is_using_pointer();
+        let plan = self.motion.plan(
+            Instant::now(),
+            Activity {
+                moving,
+                redraw: reiterate,
+                held,
+            },
+        );
+        ui_state.suppress_render = !plan.render;
+        ui_state.render_scale = plan.scale;
 
         if self.inspector.active && self.inspector.stale {
             self.update_inspector();

@@ -48,7 +48,14 @@ pub struct UiState {
     /// The flag is controlled by the controller/UI and must be cleared to resume normal rendering.
     pub suppress_render: bool,
 
+    /// Linear resolution of the next shader render, as a fraction of the window: 1.0 is full
+    /// resolution. A reduced image is stretched to fill the window; the UI is unaffected.
+    /// The controller sets this.
+    pub render_scale: f32,
+
     pub last_elapsed: Option<std::time::Duration>,
+    /// The `render_scale` of the pass which `last_elapsed` timed.
+    pub last_elapsed_scale: f32,
 }
 
 impl UiState {
@@ -62,7 +69,9 @@ impl UiState {
             fullscreen_requested: None,
             escape_exits: options.escape_exits,
             suppress_render: false,
+            render_scale: 1.0,
             last_elapsed: None,
+            last_elapsed_scale: 1.0,
         }
     }
 
