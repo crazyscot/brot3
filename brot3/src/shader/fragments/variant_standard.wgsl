@@ -61,7 +61,7 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
             z = perturb_step(&orbit, complex_offset);
         } else {
             if (INTEGER_POWER) {
-                z = c_powi(z, u32(POWER_F));
+                z = c_powi(z, POWER_I);
             } else {
                 z = c_powf(z, POWER_F);
             }
@@ -71,7 +71,7 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
 
         if boundary == BoundaryClass_Indeterminate {
             if (INTEGER_POWER) {
-                dz_dist = POWER_F * c_mul(c_powi(prev_z, u32(POWER_F) - 1u), dz_dist) + vec2<f32>(1.0, 0.0);
+                dz_dist = POWER_F * c_mul(c_powi(prev_z, POWER_I - 1u), dz_dist) + vec2<f32>(1.0, 0.0);
             } else {
                 dz_dist = POWER_F * c_mul(c_powf(prev_z, POWER_F - 1.0), dz_dist) + vec2<f32>(1.0, 0.0);
             }
@@ -107,9 +107,9 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     var log_term = log2(log2(norm_sqr) * 0.5);
     if (INTEGER_POWER && POWER_F <= 20.0) {
         // Override expressions can be evaluated before dead branches are removed.
-        log_term /= LOG2_LUT[min(u32(POWER_F), 20u)];
+        log_term /= LOG2_LUT[min(POWER_I, 20u)];
     } else {
-        log_term /= log2(POWER_F);
+        log_term /= LOG2_POWER_F;
     }
     let iter_fraction = 1.0 + ESCAPE_THRESHOLD_LOGLOG2 - log_term;
     if ((constants.flags.bits & FLAG_ITERATION_CULL) != 0u) {

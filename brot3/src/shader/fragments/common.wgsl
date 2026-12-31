@@ -26,6 +26,10 @@ override BRIGHTNESS_STYLE: u32 = Modifier_Standard;
 override ALGORITHM: u32 = Algorithm_Mandelbrot;
 override PERTURBATION: bool = false;
 
+// Derived constants, do not pass as pipeline overrides
+override POWER_I: u32 = u32(POWER_F);
+override LOG2_POWER_F: f32 = log2(POWER_F);
+
 @group(0) @binding(0)
 var<storage, read> reference_points: array<ReferencePoint>;
 

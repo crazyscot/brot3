@@ -84,8 +84,8 @@ fn real_power_delta(z: ComplexF32, dz: ComplexF32, p: f32, error: ComplexF32, re
 // dc is the offset of this pixel from the reference point.
 fn perturb_step(orbit: ptr<function, Orbit>, dc: ComplexF32) -> ComplexF32 {
     var delta: ComplexF32;
-    if (INTEGER_POWER || fract(POWER_F) == 0.0) {
-        delta = power_delta((*orbit).ref_z, (*orbit).dz, u32(POWER_F));
+    if (INTEGER_POWER) {
+        delta = power_delta((*orbit).ref_z, (*orbit).dz, POWER_I);
     } else {
         delta = real_power_delta((*orbit).ref_z, (*orbit).dz, POWER_F, (*orbit).ref_error, (*orbit).ref_power);
     }
