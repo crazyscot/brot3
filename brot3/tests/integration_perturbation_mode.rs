@@ -53,6 +53,32 @@ fn reference_orbit_does_not_depend_on_centre_precision() {
 }
 
 #[test]
+fn integer_reference_orbits_handle_zero_and_periodic_points() {
+    for algorithm in [
+        Algorithm::Mandelbrot,
+        Algorithm::Mandelbar,
+        Algorithm::BurningShip,
+    ] {
+        for centre in [0.0, -1.0] {
+            let mut points = vec![];
+            engine::mandelbrot_perturbed_compute_reference_iters(
+                &mut points,
+                &CBig::try_new(centre, 0.0).unwrap(),
+                algorithm,
+                PushExponent::default(),
+                4,
+                128,
+            );
+            let expected = [0.0, centre, 0.0, centre, 0.0];
+            assert_eq!(points.len(), expected.len());
+            for (point, re) in points.iter().zip(expected) {
+                assert_eq!(point.position, vec2(re, 0.0).into());
+            }
+        }
+    }
+}
+
+#[test]
 fn cardioid_shortcut_not_applied_in_perturbation_mode() {
     // Just outside the cardioid cusp, but rounds to a point inside it in f32
     let (mut constants, points) = reference_at(0.25 + 1e-8, 100_000);

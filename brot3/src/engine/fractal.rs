@@ -776,13 +776,13 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
         points.push(ReferencePoint::default());
         return;
     }
+    let mut z = CBig::ZERO.with_min_precision(centre.precision());
     let c_inv: CBig; // Holds inverse if needed, else unused.
     let mut c_to_use = &centre;
     if algorithm == Algorithm::Mandeldrop {
         c_inv = centre.inv();
         c_to_use = &c_inv;
     }
-    let mut z = CBig::ZERO;
     points.push(ReferencePoint::default());
     let mut iter = 0;
     let premod_active = modifiers.premod_does_anything();
