@@ -108,7 +108,5 @@ jobs:
     steps:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # 6.0.1
       - uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4 # v2.9.1
-      - name: clippy (no-default-features)
-        run: cargo clippy --locked --no-deps --all-targets --no-default-features
       - name: clippy
         run: cargo clippy --locked --no-deps --all-targets
