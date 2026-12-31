@@ -74,7 +74,7 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
         prev_z = z;
         prev_norm_sqr = norm_sqr;
         if (use_perturbation) {
-            z = perturb_step(&orbit, dc);
+            z = perturb_step(&orbit, dc, iter);
         } else {
             if (INTEGER_POWER) {
                 z = c_powi(z, POWER_I);

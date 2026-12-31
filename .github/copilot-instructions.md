@@ -53,8 +53,7 @@ If `cargo-machete`, `cargo-shear` or `cargo-deny` are not installed and the user
 - `typos`
 
 #### Clippy
-- `cargo clippy --locked --no-deps -p brot3 --no-default-features`
-- `cargo clippy --locked --no-deps -p brot3 -F ui`
+- `cargo clippy --locked --no-deps --no-default-features --all-targets`
 
 #### Unused dependencies
 

@@ -130,19 +130,15 @@ impl UiState {
             + offset
     }
 
-    /// Is perturbation mode implemented for this algorithm and exponent?
+    /// Is perturbation mode implemented for these parameters?
     #[must_use]
     pub fn perturbation_implemented(&self) -> bool {
-        let exponent_supported = match *self.exponent.typ {
+        match *self.exponent.typ {
             NumericType::Integer => true,
             NumericType::Float => {
                 (PushExponent::MIN..=PushExponent::MAX).contains(&self.exponent.real)
             }
-        };
-        matches!(
-            self.algorithm,
-            Algorithm::Mandelbrot | Algorithm::Mandelbar | Algorithm::Mandeldrop
-        ) && exponent_supported
+        }
     }
 
     /// Replaces this struct with the other, except for the unserialised fields (which are

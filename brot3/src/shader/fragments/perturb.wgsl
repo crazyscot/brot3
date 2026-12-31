@@ -1,4 +1,4 @@
-// Perturbation step for deep zooms (Mandelbrot and Mandelbar).
+// Perturbation step for deep zooms.
 // Keep in step with mandelbrot_perturbed_iterate_algorithm() in engine/fractal.rs.
 
 // The zero value is the correct starting state, as reference_points[0] is always zero.
@@ -9,6 +9,20 @@ struct Orbit {
     ref_power: ComplexF32,
     ref_iter: u32,
 };
+
+// Keep in step with abs_delta() in maths/exponentiation.rs.
+fn abs_delta(x: f32, dx: f32) -> f32 {
+    if (x >= 0.0) {
+        if (x + dx >= 0.0) {
+            return dx;
+        }
+        return -2.0 * x - dx;
+    }
+    if (x + dx <= 0.0) {
+        return -dx;
+    }
+    return 2.0 * x + dx;
+}
 
 // Computes (z + dz)^n - z^n without the catastrophic cancellation of a direct subtraction.
 // This follows the square-and-multiply chain for z^n, carrying the difference
@@ -99,7 +113,7 @@ fn real_power_delta(z: ComplexF32, dz: ComplexF32, p: f32, error: ComplexF32, re
 
 // Advances the orbit by one iteration, returning the new (full) value of z.
 // dc is the offset of this pixel from the reference point.
-fn perturb_step(orbit: ptr<function, Orbit>, dc: ComplexF32) -> ComplexF32 {
+fn perturb_step(orbit: ptr<function, Orbit>, dc: ComplexF32, iter: u32) -> ComplexF32 {
     var ref_z = (*orbit).ref_z;
     var dz = (*orbit).dz;
     var ref_error = (*orbit).ref_error;
@@ -108,12 +122,39 @@ fn perturb_step(orbit: ptr<function, Orbit>, dc: ComplexF32) -> ComplexF32 {
         dz = c_conj(dz);
         ref_error = c_conj(ref_error);
     }
-    // ref_power was computed from the already-conjugated high-precision reference.
+    if (ALGORITHM == Algorithm_BurningShip) {
+        dz.x = abs_delta(ref_z.x, dz.x);
+        if (ref_z.x < 0.0 || (ref_z.x == 0.0 && ref_error.x < 0.0)) {
+            ref_error.x = -ref_error.x;
+        }
+        ref_z.x = abs(ref_z.x);
+    }
+    if (ALGORITHM == Algorithm_BurningShip || ALGORITHM == Algorithm_BirdOfPrey) {
+        dz.y = abs_delta(ref_z.y, dz.y);
+        if (ref_z.y < 0.0 || (ref_z.y == 0.0 && ref_error.y < 0.0)) {
+            ref_error.y = -ref_error.y;
+        }
+        ref_z.y = abs(ref_z.y);
+    }
+    // ref_power was computed from the already-modified high-precision reference.
     var delta: ComplexF32;
     if (INTEGER_POWER) {
         delta = power_delta(ref_z, dz, POWER_I);
     } else {
         delta = real_power_delta(ref_z, dz, POWER_F, ref_error, (*orbit).ref_power);
+    }
+    let pixel_abs = ALGORITHM == Algorithm_Celtic || (ALGORITHM == Algorithm_Variant && iter % 2u == 1u);
+    let reference_abs = ALGORITHM == Algorithm_Celtic || (ALGORITHM == Algorithm_Variant && (*orbit).ref_iter % 2u == 1u);
+    // Rebasing can put Variant's reference and pixel on different iteration parities.
+    if (pixel_abs || reference_abs) {
+        let ref_power = (*orbit).ref_power.x;
+        if (pixel_abs) {
+            delta.x = abs_delta(ref_power, delta.x);
+        }
+        if (pixel_abs != reference_abs) {
+            let correction = 2.0 * max(-ref_power, 0.0);
+            delta.x += select(-correction, correction, pixel_abs);
+        }
     }
     let next_dz = delta + dc;
 

@@ -555,8 +555,6 @@ fn mandelbrot_family_pre_modify_point_inner(z: &mut Complex, params: AlgorithmMo
 /// TODO: Someday, deduplicate this with `mandelbrot_family_pre_modify_point_inner`?
 fn mandelbrot_family_pre_modify_point_inner_big(z: CBig, params: AlgorithmModifiers) -> CBig {
     use dashu::base::Abs;
-    // TODO: Perturbation mode is not yet verified.
-
     // Algorithm differences here:
     // Mandelbar conjugates i.e. negates the imaginary part
     // BirdOfPrey applies abs() to the imaginary part
@@ -628,13 +626,18 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     consts: &RunningConstants<'_, E>,
     z_io: &mut Complex,
     vars: &mut RunningVariables,
-    _iter: u32,
+    iter: u32,
 ) {
     // References: https://mrob.com/pub/muency/bivariatelinearapproximati.html
     // https://fractalforums.org/fractal-mathematics-and-new-theories/28/another-solution-to-perturbation-glitches/4360
 
     let exponent = consts.exponentiator;
     let power = exponent.power();
+    let reference = consts
+        .reference_points
+        .get(vars.ref_iter)
+        .copied()
+        .unwrap_or_default();
     let conjugate = consts.algorithm == Algorithm::Mandelbar;
     let conjugate_if_needed = |z: Complex| {
         if conjugate {
@@ -643,28 +646,47 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
             z
         }
     };
-    let ref_z = conjugate_if_needed(vars.next_refpoint);
-    let dz = conjugate_if_needed(vars.dz_perturb);
+    let mut ref_z = conjugate_if_needed(vars.next_refpoint);
+    let mut dz = conjugate_if_needed(vars.dz_perturb);
+    let mut error: Vec2 = conjugate_if_needed(reference.error.into()).into();
+    if consts.modifiers.premod_re_abs {
+        dz.re = crate::maths::abs_delta(ref_z.re, dz.re);
+        if ref_z.re < 0.0 || (ref_z.re == 0.0 && error.x < 0.0) {
+            error.x = -error.x;
+        }
+        ref_z.re = ref_z.re.abs();
+    }
+    if consts.modifiers.premod_im_abs {
+        dz.im = crate::maths::abs_delta(ref_z.im, dz.im);
+        if ref_z.im < 0.0 || (ref_z.im == 0.0 && error.y < 0.0) {
+            error.y = -error.y;
+        }
+        ref_z.im = ref_z.im.abs();
+    }
 
     // Here's our old friend z := z^n + c, in perturbation form.
-    let delta = if power.fract() == 0.0 {
+    let mut delta = if power.fract() == 0.0 {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let n = power as u32;
         crate::maths::power_delta(ref_z, dz, n)
     } else {
-        let reference = consts
-            .reference_points
-            .get(vars.ref_iter)
-            .copied()
-            .unwrap_or_default();
-        crate::maths::real_power_delta(
-            ref_z,
-            dz,
-            power,
-            conjugate_if_needed(reference.error.into()).into(),
-            reference.power.into(),
-        )
+        crate::maths::real_power_delta(ref_z, dz, power, error, reference.power.into())
     };
+    let pixel_abs = consts.modifiers.iter_re_abs
+        || (consts.modifiers.iter_re_variant && !iter.is_multiple_of(2));
+    let reference_abs = consts.modifiers.iter_re_abs
+        || (consts.modifiers.iter_re_variant && !vars.ref_iter.is_multiple_of(2));
+    // Rebasing can put Variant's reference and pixel on different iteration parities.
+    if pixel_abs || reference_abs {
+        let ref_power = reference.power.x;
+        if pixel_abs {
+            delta.re = crate::maths::abs_delta(ref_power, delta.re);
+        }
+        if pixel_abs != reference_abs {
+            let correction = 2.0 * (-ref_power).max(0.0);
+            delta.re += if pixel_abs { correction } else { -correction };
+        }
+    }
     let dz_p = delta + consts.dc;
 
     if vars.boundary == BoundaryClass::Indeterminate {
@@ -673,18 +695,6 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
             vars.boundary = BoundaryClass::VeryClose;
         }
     }
-
-    // TODO: Need to run the maths properly for the other algorithms and how they differ.
-    /*
-    // Algorithm difference here:
-    // Celtic uses z_re_abs instead of z_re.
-    // Variant may or may not take z_re_abs depending on the iters count.
-    let zz_re = dz_p.re;
-    let zz_re_abs = zz_re.abs();
-    let is_odd = !iter.is_multiple_of(2);
-    let use_z_re_abs = params.iter_re_abs | (params.iter_re_variant & is_odd);
-    dz_p.re = if use_z_re_abs { zz_re_abs } else { zz_re };
-    */
 
     // Advance the reference orbit index. dz_p is now relative to this point, so we must rebase
     // upon reaching the end of the orbit, while there is still a point to add it to.
@@ -791,7 +801,7 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
         } else if !z.is_zero() {
             z = z.powf(&real_power);
         }
-        if real_exponent {
+        if real_exponent || iter_mod_active {
             points.last_mut().expect("reference starts at zero").power = z.as_vec2().into();
         }
 
@@ -832,10 +842,10 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
                 std::cmp::Ordering::Greater => 1.0,
             }
         };
-        let error = if !real_exponent {
-            Vec2::ZERO
-        } else {
+        let error = if real_exponent {
             Vec2::new(error_sign(z.re(), point.x), error_sign(z.im(), point.y))
+        } else {
+            Vec2::ZERO
         };
         points.push(ReferencePoint {
             position: point.into(),

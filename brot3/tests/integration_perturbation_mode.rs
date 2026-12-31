@@ -260,6 +260,182 @@ fn perturbed_real_powers_match_direct_f64() {
     }
 }
 
+fn direct_modified(algorithm: Algorithm, power: f64, c: DVec2, max_iter: u32) -> u32 {
+    let mut z = DVec2::ZERO;
+    for iter in 0..max_iter {
+        if algorithm == Algorithm::BurningShip {
+            z.x = z.x.abs();
+        }
+        if matches!(algorithm, Algorithm::BurningShip | Algorithm::BirdOfPrey) {
+            z.y = z.y.abs();
+        }
+        let radius = z.length().powf(power);
+        let angle = z.y.atan2(z.x) * power;
+        z = radius * dvec2(angle.cos(), angle.sin());
+        if algorithm == Algorithm::Celtic || (algorithm == Algorithm::Variant && iter % 2 == 1) {
+            z.x = z.x.abs();
+        }
+        z += c;
+        if z.length_squared() >= 100.0 {
+            return iter + 1;
+        }
+    }
+    max_iter
+}
+
+#[test]
+fn perturbed_abs_algorithms_match_direct_f64() {
+    const MAX_ITER: u32 = 200;
+    for algorithm in [
+        Algorithm::BurningShip,
+        Algorithm::Celtic,
+        Algorithm::Variant,
+        Algorithm::BirdOfPrey,
+    ] {
+        let (deep_integer, deep_real) = match algorithm {
+            Algorithm::BurningShip => (
+                dvec2(0.424_385_554_842_840_6, 0.307_845_531_754_985_97),
+                dvec2(-1.147_986_408_264_535, 0.010_823_661_127_288_123),
+            ),
+            Algorithm::Celtic => (
+                dvec2(-0.883_270_150_908_475_5, -0.127_516_490_776_055_73),
+                dvec2(0.361_704_653_322_294_4, -0.012_676_591_337_323_09),
+            ),
+            Algorithm::Variant => (
+                dvec2(-0.908_965_447_674_521, -0.249_970_488_787_723_8),
+                dvec2(0.410_946_077_667_767_9, 0.095_659_687_208_099_48),
+            ),
+            Algorithm::BirdOfPrey => (
+                dvec2(-0.555_103_944_203_635_2, -0.042_517_748_224_125_726),
+                dvec2(0.782_834_311_030_747_6, -0.867_481_934_285_957_9),
+            ),
+            _ => unreachable!(),
+        };
+        for (exponent, centre, spacing) in [
+            (Exponent::Integer(2), dvec2(-2.0, 0.0), 1e-8),
+            (Exponent::Integer(2), deep_integer, 1e-9),
+            (Exponent::Integer(3), dvec2(-0.5, -0.4), 0.02),
+            (Exponent::Real(2.0), dvec2(-2.0, 0.0), 1e-8),
+            (Exponent::Real(2.5), dvec2(0.0, 1.0), 0.02),
+            (Exponent::Real(2.5), deep_real, 1e-9),
+        ] {
+            let power = f64::from(f32::from(PushExponent::from(exponent)));
+            let ovc = OverrideConstants {
+                algorithm,
+                exponent: exponent.into(),
+                ..Default::default()
+            };
+            let mut points = vec![];
+            engine::mandelbrot_perturbed_compute_reference_iters(
+                &mut points,
+                &CBig::try_from_dvec2(centre).unwrap(),
+                algorithm,
+                ovc.exponent,
+                MAX_ITER,
+                160,
+            );
+            let constants = FragmentConstants {
+                flags: Flags::PERTURBATION_MODE.into(),
+                max_iter: MAX_ITER,
+                ..Default::default()
+            };
+            let direct = |c| direct_modified(algorithm, power, c, MAX_ITER);
+            let (mut checked, mut mismatches, mut first, mut varied) = (0, 0, None, false);
+            for y in -10..10 {
+                for x in -10..10 {
+                    #[allow(clippy::cast_possible_truncation)]
+                    let offset =
+                        (dvec2(f64::from(x) + 0.5, f64::from(y) + 0.5) * spacing).as_vec2();
+                    let c = centre + offset.as_dvec2();
+                    let expected = direct(c);
+                    if [DVec2::X, DVec2::Y, DVec2::NEG_X, DVec2::NEG_Y]
+                        .iter()
+                        .any(|&d| direct(c + d * spacing * 1e-3) != expected)
+                    {
+                        continue;
+                    }
+                    let result = engine::render(&constants, &ovc, offset, &points);
+                    let actual = if result.inside() {
+                        MAX_ITER
+                    } else {
+                        result.iters_whole()
+                    };
+                    mismatches += usize::from(actual != expected);
+                    varied |= first.is_some_and(|previous| previous != expected);
+                    first = Some(expected);
+                    checked += 1;
+                }
+            }
+            assert!(
+                checked > 200 && varied,
+                "{algorithm:?} {exponent:?}: {checked} stable pixels"
+            );
+            assert!(
+                mismatches * 100 <= checked,
+                "{algorithm:?} {exponent:?}: {mismatches}/{checked} stable pixels differ"
+            );
+        }
+    }
+}
+
+#[test]
+fn variant_rebase_preserves_iteration_parity() {
+    let centre = dvec2(-0.48, -1.2);
+    let ovc = OverrideConstants {
+        algorithm: Algorithm::Variant,
+        ..Default::default()
+    };
+    let mut points = vec![];
+    engine::mandelbrot_perturbed_compute_reference_iters(
+        &mut points,
+        &CBig::try_from_dvec2(centre).unwrap(),
+        ovc.algorithm,
+        ovc.exponent,
+        100,
+        128,
+    );
+    assert!(points.len() >= 4);
+    points.truncate(4);
+    let constants = FragmentConstants {
+        flags: Flags::PERTURBATION_MODE.into(),
+        max_iter: 6,
+        ..Default::default()
+    };
+    for offset in [vec2(0.0, 0.0), vec2(0.01, -0.01), vec2(-0.01, 0.01)] {
+        let c = centre + offset.as_dvec2();
+        let mut z = DVec2::ZERO;
+        for iter in 0..5 {
+            z = z.rotate(z);
+            if iter % 2 == 1 {
+                z.x = z.x.abs();
+            }
+            z += c;
+        }
+        let result = engine::render(&constants, &ovc, offset, &points);
+        assert!(
+            (f64::from(result.radius_sqr()) - z.length_squared()).abs() < 1e-5,
+            "{offset:?}: {result:?}, expected {z:?}"
+        );
+    }
+}
+
+#[test]
+fn post_modified_reference_records_power_before_absolute_value() {
+    for algorithm in [Algorithm::Celtic, Algorithm::Variant] {
+        let mut points = vec![];
+        engine::mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            &CBig::try_new(0.25, 0.5).unwrap(),
+            algorithm,
+            Exponent::Integer(2).into(),
+            3,
+            128,
+        );
+        assert_eq!(Vec2::from(points[1].power), vec2(-0.1875, 0.25));
+        assert_eq!(Vec2::from(points[2].position), vec2(0.4375, 0.75));
+    }
+}
+
 #[test]
 fn perturbed_mandelbar_matches_direct_f64() {
     const MAX_ITER: u32 = 200;

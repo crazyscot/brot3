@@ -718,6 +718,93 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
         assert_similar(name, 8, &expected, &perturbed);
     }
 
+    for algorithm in [
+        brot3::data::Algorithm::BurningShip,
+        brot3::data::Algorithm::Celtic,
+        brot3::data::Algorithm::Variant,
+        brot3::data::Algorithm::BirdOfPrey,
+    ] {
+        let deep_real = match algorithm {
+            brot3::data::Algorithm::BurningShip => {
+                glam::dvec2(-1.147_986_408_264_535, 0.010_823_661_127_288_123)
+            }
+            brot3::data::Algorithm::Celtic => {
+                glam::dvec2(0.361_704_653_322_294_4, -0.012_676_591_337_323_09)
+            }
+            brot3::data::Algorithm::Variant => {
+                glam::dvec2(0.410_946_077_667_767_9, 0.095_659_687_208_099_48)
+            }
+            brot3::data::Algorithm::BirdOfPrey => {
+                glam::dvec2(0.782_834_311_030_747_6, -0.867_481_934_285_957_9)
+            }
+            _ => unreachable!(),
+        };
+        for (exponent, centre, zoom, compare_cpu) in [
+            (Exponent::Integer(2), glam::dvec2(-2.0, 0.0), 1e8, true),
+            (Exponent::Integer(3), glam::dvec2(-0.5, -0.4), 0.3, false),
+            (Exponent::Real(2.5), glam::dvec2(0.0, 1.0), 0.3, false),
+            (Exponent::Real(2.5), deep_real, 1e7, true),
+        ] {
+            let state = UiState {
+                algorithm,
+                exponent: exponent.into(),
+                viewport_translate: CBig::try_from_dvec2(centre)?,
+                viewport_zoom: zoom.into(),
+                viewport_size: size,
+                max_iter: 200,
+                ..UiState::default()
+            };
+            let mut points = Vec::new();
+            mandelbrot_perturbed_compute_reference_iters(
+                &mut points,
+                &state.viewport_translate,
+                state.algorithm,
+                state.exponent,
+                state.max_iter,
+                state.precision_bits(),
+            );
+            let (constants, perturbed) = gpu_render(&state, &points)?;
+            let expected = if compare_cpu {
+                brot3::util::render_frame(
+                    &constants,
+                    &OverrideConstants::from(&state),
+                    &points,
+                    false,
+                )
+            } else {
+                gpu_render(&state, &[])?.1
+            };
+            assert_similar(
+                &format!("{algorithm:?} {exponent:?}"),
+                8,
+                &expected,
+                &perturbed,
+            );
+        }
+    }
+
+    let state = UiState {
+        algorithm: brot3::data::Algorithm::Variant,
+        viewport_translate: CBig::try_new(-0.48, -1.2)?,
+        viewport_zoom: 15.0.into(),
+        viewport_size: size,
+        max_iter: 40,
+        ..UiState::default()
+    };
+    let mut points = Vec::new();
+    mandelbrot_perturbed_compute_reference_iters(
+        &mut points,
+        &state.viewport_translate,
+        state.algorithm,
+        state.exponent,
+        state.max_iter,
+        state.precision_bits(),
+    );
+    points.truncate(4);
+    let (_, perturbed) = gpu_render(&state, &points)?;
+    let (_, direct) = gpu_render(&state, &[])?;
+    assert_similar("variant rebasing parity", 8, &direct, &perturbed);
+
     // A zoomed-out view, where most pixels escape in only a few iterations, so any disagreement
     // over the smoothed iteration count is obvious
     let state = UiState {

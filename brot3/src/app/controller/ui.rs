@@ -40,16 +40,20 @@ impl super::Controller {
 
         if self.perturbation_mode && !self.perturb_implemented() {
             let _ = egui::Window::new("Unimplemented")
-                    .collapsible(false)
-                    .resizable(false)
-                    .fixed_pos(egui::pos2(
-                        (self.state.viewport_size.x / 2).cast(),
-                        (self.state.viewport_size.y / 2).cast(),
-                    ))
-                    .frame(egui::Frame::window(&ctx.global_style()).fill(egui::Color32::DARK_RED).inner_margin(10.0))
-                    .show(ctx, |ui| {
-                        let _ = ui.label(
-                        "Perturbation mode supports Mandelbrot, Mandelbar and Mandeldrop with integer powers or real powers from 2 to 20.",
+                .collapsible(false)
+                .resizable(false)
+                .fixed_pos(egui::pos2(
+                    (self.state.viewport_size.x / 2).cast(),
+                    (self.state.viewport_size.y / 2).cast(),
+                ))
+                .frame(
+                    egui::Frame::window(&ctx.global_style())
+                        .fill(egui::Color32::DARK_RED)
+                        .inner_margin(10.0),
+                )
+                .show(ctx, |ui| {
+                    let _ = ui.label(
+                        "Perturbation mode supports integer powers and real powers from 2 to 20.",
                     );
                 });
         }

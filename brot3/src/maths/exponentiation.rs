@@ -81,6 +81,19 @@ macro_rules! int_powers {
 
 int_powers!(2, 3, 4, 5, 6);
 
+/// Computes `|x + dx| - |x|` without subtracting nearly equal values.
+/// Keep in step with `abs_delta()` in perturb.wgsl.
+#[inline]
+pub(crate) fn abs_delta(x: f32, dx: f32) -> f32 {
+    if x >= 0.0 {
+        if x + dx >= 0.0 { dx } else { -2.0 * x - dx }
+    } else if x + dx <= 0.0 {
+        -dx
+    } else {
+        2.0 * x + dx
+    }
+}
+
 /// Computes `(z + dz)^n - z^n`, the heart of perturbation theory, without the catastrophic
 /// cancellation of a direct subtraction. `n` must be at least 1.
 ///
@@ -215,6 +228,22 @@ mod tests {
         data::PushExponent,
         maths::{Exponentiator, Power2, Power3, Power4, RealPower},
     };
+
+    #[test]
+    #[allow(clippy::float_cmp)]
+    fn abs_delta_handles_axis_crossings_and_tiny_offsets() {
+        for (x, dx, expected) in [
+            (2.0, 0.25, 0.25),
+            (-2.0, 0.25, -0.25),
+            (2.0, -3.0, -1.0),
+            (-2.0, 3.0, -1.0),
+            (0.0, -0.25, 0.25),
+            (1.0, 1e-10, 1e-10),
+            (-1.0, 1e-10, -1e-10),
+        ] {
+            assert_eq!(super::abs_delta(x, dx), expected, "{x} {dx}");
+        }
+    }
 
     macro_rules! assert_complex_eq {
         ($a:expr, $b:expr) => {
