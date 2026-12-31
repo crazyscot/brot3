@@ -196,15 +196,10 @@ impl Controller {
 
     fn fragment_constants(&self, reiterate: bool) -> FragmentConstants {
         let flags = Flags::flag_if(reiterate || self.always_reiterate, Flags::NEEDS_REITERATE)
-            | Flags::flag_if(self.inspector.active, Flags::INSPECTOR_ACTIVE)
             | Flags::flag_if(self.perturbation_mode, Flags::PERTURBATION_MODE)
             | Flags::flag_if(self.state.iteration_cull, Flags::ITERATION_CULL);
         FragmentConstants {
             flags: flags.into(),
-            inspector_point_pixel_address: self
-                .complex_point_to_pixel(&self.inspector.position)
-                .as_vec2()
-                .into(),
             ref_len: self.perturbation.points.len().cast(),
             ..FragmentConstants::from(&self.state)
         }

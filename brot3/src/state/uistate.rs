@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-use crate::data::{Colourer, WgslVec2};
+use crate::data::Colourer;
 use serde::{Deserialize, Serialize};
 
 use super::{Error, ViewportZoom};
@@ -70,7 +70,6 @@ impl From<&UiState> for FragmentConstants {
             viewport_size: state.viewport_size.into(),
             max_iter: state.max_iter,
             palette: state.palette.into(),
-            inspector_point_pixel_address: WgslVec2::default(),
             ..Default::default()
         }
     }

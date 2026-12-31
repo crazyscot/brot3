@@ -43,9 +43,6 @@ use crate::{
 /// Complex type used throughout the engine and application
 pub type Complex = abels_complex::Complex<f32>;
 
-/// Size of the inspector marker diamond in pixels
-const INSPECTOR_MARKER_SIZE: f32 = 9.;
-
 #[doc(hidden)]
 const ESCAPE_THRESHOLD: f32 = 10.0;
 const ESCAPE_THRESHOLD_SQ: f32 = ESCAPE_THRESHOLD * ESCAPE_THRESHOLD;
