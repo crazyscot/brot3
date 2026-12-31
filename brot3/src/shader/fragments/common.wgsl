@@ -1,7 +1,3 @@
-const FLAG_ITERATION_CULL: u32 = 1<<3;
-// TODO: Auto-sync these flag definitions with flags.rs
-// (there isn't a tidy way to do this right now; maybe a second-order macro, maybe we ditch bitflags)
-
 const PI: f32 = 3.14159265359;
 const TAU: f32 = 6.28318530718;
 const FRAC_PI_2: f32 = 1.5707963;

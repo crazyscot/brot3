@@ -16,10 +16,10 @@ bitflags::bitflags! {
 #[allow(missing_docs)]
 /// Flag bits for shader operation, packed into a u32 in the push constants
 pub struct Flags : u32 {
-    // TODO: Auto-sync these flag definitions with common.wgsl
-    const NEEDS_REITERATE = 1 << 0; // Not used by wgsl
-    const PERTURBATION_MODE = 1 << 2;
-    const ITERATION_CULL = 1<<3;
+    const ITERATION_CULL = 1 << 0;
+    // Flags not used by WGSL. These are not exported (threshold set in wgsl_defs.rs).
+    const PERTURBATION_MODE = 1 << 30;
+    const NEEDS_REITERATE = 1 << 31;
 
     const _ = !0;
 }
