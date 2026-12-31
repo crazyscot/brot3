@@ -52,6 +52,7 @@ where
 /// Dynamic string formatting for floating point types.
 ///
 /// This is a convenience macro with an optional `precision` parameter.
+#[cfg(any(feature = "ui", test))]
 macro_rules! dynfmt {
     ($val:expr) => {
         $crate::state::dynamic_format($val, 6)
@@ -60,6 +61,7 @@ macro_rules! dynfmt {
         $crate::state::dynamic_format($val, $prec)
     };
 }
+#[cfg(feature = "ui")]
 pub(crate) use dynfmt;
 
 #[cfg(test)]

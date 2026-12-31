@@ -103,6 +103,9 @@ missing_panics_doc = "allow"
 pedantic = { level = "deny", priority = -1 }
 # codegen-units = 1
 
+[workspace.lints.cargo]
+unused_dependencies = "allow" # false positives; caught by machete/shear checks
+
 [profile.release]
 lto = "thin"
 debug = "line-tables-only"

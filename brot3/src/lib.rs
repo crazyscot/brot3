@@ -24,6 +24,7 @@ pub mod shader;
 pub mod state;
 pub mod util;
 
+#[cfg(feature = "ui")]
 pub(crate) use state::dynfmt::dynfmt;
 
 // Items used by integration tests

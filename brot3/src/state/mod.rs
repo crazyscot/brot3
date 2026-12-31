@@ -2,7 +2,6 @@
 
 use thiserror::Error;
 
-#[macro_use]
 pub(crate) mod dynfmt;
 mod uistate;
 mod zoom;

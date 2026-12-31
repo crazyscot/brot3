@@ -142,8 +142,6 @@ category = "GraphicsAndDesign"
 
 [package.metadata.cargo-machete]
 ignored = [
-  "build-print", # used by build.rs
-  "dunce", # build.rs
   "image", # used as a mixin, not directly referenced
 ]
 
