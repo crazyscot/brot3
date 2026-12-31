@@ -303,7 +303,16 @@ impl<C: ControllerTrait + Send> ApplicationHandler<CustomEvent<C>> for App<C> {
             WindowEvent::KeyboardInput { event, .. } => self.keyboard_input(event),
             WindowEvent::ModifiersChanged(mods) => self.modifiers_changed(mods),
             WindowEvent::Resized(size) => self.resize(size),
-            WindowEvent::MouseInput { state, button, .. } => self.mouse_input(state, button),
+            WindowEvent::MouseInput { state, button, .. } => {
+                if state == ElementState::Pressed
+                    && button == MouseButton::Left
+                    && let Self::Graphics(gfx) = self
+                    && let Some(position) = gfx.ui.mouse_position()
+                {
+                    self.mouse_move(position);
+                }
+                self.mouse_input(state, button);
+            }
             WindowEvent::Touch(touch) => self.touch(touch.id, touch.phase, touch.location),
             WindowEvent::MouseWheel { delta, .. } => self.mouse_scroll(delta),
             WindowEvent::CursorMoved { position, .. } => self.mouse_move(position),

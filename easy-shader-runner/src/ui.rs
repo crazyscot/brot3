@@ -6,7 +6,11 @@ use egui::{
 };
 use egui_winit::{
     State,
-    winit::{event::WindowEvent, window::Window},
+    winit::{
+        dpi::PhysicalPosition,
+        event::{ElementState, MouseButton, WindowEvent},
+        window::Window,
+    },
 };
 use num_traits::AsPrimitive;
 
@@ -90,6 +94,64 @@ impl Default for UiState {
 pub(crate) struct Ui {
     egui_winit_state: State,
     fps_counter: FpsCounter,
+    mouse_routing: MouseRouting,
+}
+
+#[derive(Default)]
+struct MouseRouting {
+    position: Option<PhysicalPosition<f64>>,
+    left_consumed: Option<bool>,
+    root_available_rect: Option<egui::Rect>,
+}
+
+impl MouseRouting {
+    fn consumes_event(
+        &mut self,
+        ctx: &Context,
+        event: &WindowEvent,
+        pixels_per_point: f32,
+        egui_consumed: bool,
+    ) -> bool {
+        match event {
+            WindowEvent::CursorMoved { position, .. } => {
+                self.position = Some(*position);
+                self.left_consumed.unwrap_or(egui_consumed)
+            }
+            WindowEvent::CursorLeft { .. } => {
+                self.position = None;
+                egui_consumed
+            }
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } => match state {
+                ElementState::Pressed => {
+                    // egui-winit's consumed flag can use the previous frame's pointer position.
+                    *self.left_consumed.get_or_insert_with(|| {
+                        self.position.map_or(egui_consumed, |position| {
+                            #[allow(clippy::cast_possible_truncation)]
+                            let pos = egui::pos2(
+                                position.x as f32 / pixels_per_point,
+                                position.y as f32 / pixels_per_point,
+                            );
+                            ctx.egui_is_using_pointer()
+                                || ctx.layer_id_at(pos).is_some_and(|layer| {
+                                    if layer.order == egui::Order::Background {
+                                        self.root_available_rect
+                                            .is_none_or(|rect| !rect.contains(pos))
+                                    } else {
+                                        true
+                                    }
+                                })
+                        })
+                    })
+                }
+                ElementState::Released => self.left_consumed.take().unwrap_or(egui_consumed),
+            },
+            _ => egui_consumed,
+        }
+    }
 }
 
 impl Ui {
@@ -109,13 +171,23 @@ impl Ui {
         Self {
             egui_winit_state,
             fps_counter: FpsCounter::new(),
+            mouse_routing: MouseRouting::default(),
         }
     }
 
     pub(crate) fn consumes_event(&mut self, window: &Window, event: &WindowEvent) -> bool {
-        self.egui_winit_state
-            .on_window_event(window, event)
-            .consumed
+        let response = self.egui_winit_state.on_window_event(window, event);
+        let ctx = self.egui_winit_state.egui_ctx();
+        self.mouse_routing.consumes_event(
+            ctx,
+            event,
+            egui_winit::pixels_per_point(ctx, window),
+            response.consumed,
+        )
+    }
+
+    pub(crate) fn mouse_position(&self) -> Option<PhysicalPosition<f64>> {
+        self.mouse_routing.position
     }
 
     pub(crate) fn prepare<C: ControllerTrait>(
@@ -128,10 +200,14 @@ impl Ui {
         ui_state.fps = self.fps_counter.tick();
         let raw_input = self.egui_winit_state.take_egui_input(window);
         let mut available_rect = egui::Rect::NAN;
-        let full_output = self.egui_winit_state.egui_ctx().run_ui(raw_input, |ctx| {
-            Self::ui(ctx, ui_state, controller, graphics_context);
-            available_rect = ctx.content_rect();
+        let mut root_available_rect = None;
+        let full_output = self.egui_winit_state.egui_ctx().run_ui(raw_input, |ui| {
+            Self::ui(ui, ui_state, controller, graphics_context);
+            available_rect = ui.content_rect();
+            // Match egui's background-layer hit test for top-level panels.
+            root_available_rect = Some(ui.available_rect_before_wrap());
         });
+        self.mouse_routing.root_available_rect = root_available_rect;
         self.egui_winit_state
             .handle_platform_output(window, full_output.platform_output);
         let clipped_primitives = self
@@ -153,5 +229,63 @@ impl Ui {
         graphics_context: &GraphicsContext,
     ) {
         controller.ui(ctx, ui_state, graphics_context);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use egui_winit::winit::event::DeviceId;
+
+    fn setup() -> (Context, MouseRouting) {
+        let ctx = Context::default();
+        let mut routing = MouseRouting::default();
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                let _ = egui::Area::new(egui::Id::new("menu"))
+                    .fixed_pos(egui::pos2(10.0, 10.0))
+                    .show(ui.ctx(), |ui| {
+                        let _ =
+                            ui.allocate_exact_size(egui::vec2(100.0, 100.0), egui::Sense::click());
+                    });
+                routing.root_available_rect = Some(ui.available_rect_before_wrap());
+            });
+            output.textures_delta.clear();
+        }
+        (ctx, routing)
+    }
+
+    fn moved(x: f64, y: f64) -> WindowEvent {
+        WindowEvent::CursorMoved {
+            device_id: DeviceId::dummy(),
+            position: PhysicalPosition::new(x, y),
+        }
+    }
+
+    fn left(state: ElementState) -> WindowEvent {
+        WindowEvent::MouseInput {
+            device_id: DeviceId::dummy(),
+            state,
+            button: MouseButton::Left,
+        }
+    }
+
+    #[test]
+    fn menu_press_uses_latest_position_and_owns_release() {
+        let (ctx, mut routing) = setup();
+        assert!(!routing.consumes_event(&ctx, &moved(40.0, 40.0), 2.0, false));
+        assert!(routing.consumes_event(&ctx, &left(ElementState::Pressed), 2.0, false));
+        assert!(routing.consumes_event(&ctx, &moved(400.0, 400.0), 2.0, false));
+        assert!(routing.consumes_event(&ctx, &left(ElementState::Released), 2.0, false));
+    }
+
+    #[test]
+    fn canvas_drag_keeps_motion_and_release_when_egui_consumes_them() {
+        let (ctx, mut routing) = setup();
+        assert!(!routing.consumes_event(&ctx, &moved(400.0, 400.0), 2.0, false));
+        assert!(!routing.consumes_event(&ctx, &left(ElementState::Pressed), 2.0, true));
+        assert!(!routing.consumes_event(&ctx, &moved(40.0, 40.0), 2.0, true));
+        assert!(!routing.consumes_event(&ctx, &left(ElementState::Released), 2.0, true));
+        assert!(routing.consumes_event(&ctx, &left(ElementState::Pressed), 2.0, false));
     }
 }
