@@ -407,6 +407,155 @@ fn mandelbar_real_power_crosses_branch_cut_with_rounded_reference() {
 }
 
 #[test]
+fn perturbed_mandeldrop_matches_direct_f64() {
+    const MAX_ITER: u32 = 400;
+    let inverse = |z: DVec2| dvec2(z.x, -z.y) / z.length_squared();
+    for (exponent, reference_c) in [
+        (Exponent::Integer(2), dvec2(-2.0, 0.0)),
+        (Exponent::Integer(3), boundary_point(3)),
+        (Exponent::Real(2.0), dvec2(-2.0, 0.0)),
+        (
+            Exponent::Real(2.5),
+            dvec2(0.379_476_337_822_029, 0.745_579_799_433_183_5),
+        ),
+    ] {
+        let centre = inverse(reference_c);
+        let spacing = 1e-9;
+        let power = f64::from(f32::from(PushExponent::from(exponent)));
+        let ovc = OverrideConstants {
+            algorithm: Algorithm::Mandeldrop,
+            exponent: exponent.into(),
+            ..Default::default()
+        };
+        let mut points = vec![];
+        engine::mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            &CBig::try_from_dvec2(centre).unwrap(),
+            ovc.algorithm,
+            ovc.exponent,
+            MAX_ITER,
+            160,
+        );
+        let constants = FragmentConstants {
+            flags: Flags::PERTURBATION_MODE.into(),
+            viewport_translate: centre.as_vec2().into(),
+            max_iter: MAX_ITER,
+            ..Default::default()
+        };
+        let direct = |pixel: DVec2| {
+            let c = inverse(pixel);
+            let mut z = DVec2::ZERO;
+            for iter in 1..=MAX_ITER {
+                let angle = z.y.atan2(z.x) * power;
+                z = z.length().powf(power) * dvec2(angle.cos(), angle.sin()) + c;
+                if z.length_squared() >= 100.0 {
+                    return iter;
+                }
+            }
+            MAX_ITER
+        };
+        let (mut checked, mut mismatches, mut first, mut varied) = (0, 0, None, false);
+        for y in -10..10 {
+            for x in -10..10 {
+                #[allow(clippy::cast_possible_truncation)]
+                let offset = (dvec2(f64::from(x) + 0.5, f64::from(y) + 0.5) * spacing).as_vec2();
+                let pixel = centre + offset.as_dvec2();
+                let expected = direct(pixel);
+                if [DVec2::X, DVec2::Y, DVec2::NEG_X, DVec2::NEG_Y]
+                    .iter()
+                    .any(|&d| direct(pixel + d * spacing * 1e-3) != expected)
+                {
+                    continue;
+                }
+                let result = engine::render(&constants, &ovc, offset, &points);
+                let actual = if result.inside() {
+                    MAX_ITER
+                } else {
+                    result.iters_whole()
+                };
+                mismatches += usize::from(actual != expected);
+                varied |= first.is_some_and(|previous| previous != expected);
+                first = Some(expected);
+                checked += 1;
+            }
+        }
+        assert!(
+            checked > 200 && varied,
+            "{exponent:?}: {checked} stable pixels"
+        );
+        assert!(
+            mismatches * 100 <= checked,
+            "{exponent:?}: {mismatches}/{checked} stable pixels differ"
+        );
+    }
+}
+
+#[test]
+fn mandeldrop_reference_at_pole_uses_direct_iteration() {
+    let ovc = OverrideConstants {
+        algorithm: Algorithm::Mandeldrop,
+        ..Default::default()
+    };
+    let mut points = vec![];
+    engine::mandelbrot_perturbed_compute_reference_iters(
+        &mut points,
+        &CBig::try_new(0.0, 0.0).unwrap(),
+        ovc.algorithm,
+        ovc.exponent,
+        100,
+        128,
+    );
+    assert_eq!(points.len(), 1);
+    let mut constants = FragmentConstants {
+        max_iter: 100,
+        ..Default::default()
+    };
+    for offset in [vec2(0.0, 0.0), vec2(-0.5, 0.0), vec2(0.3, 0.4)] {
+        constants.flags = Flags::empty().into();
+        let direct = engine::render(&constants, &ovc, offset, &points);
+        constants.flags = Flags::PERTURBATION_MODE.into();
+        let perturbed = engine::render(&constants, &ovc, offset, &points);
+        assert_eq!(perturbed.iters_whole(), direct.iters_whole(), "{offset:?}");
+    }
+}
+
+#[test]
+fn mandeldrop_far_pixels_use_direct_iteration() {
+    let ovc = OverrideConstants {
+        algorithm: Algorithm::Mandeldrop,
+        ..Default::default()
+    };
+    let mut points = vec![];
+    engine::mandelbrot_perturbed_compute_reference_iters(
+        &mut points,
+        &CBig::try_new(0.25, 0.0).unwrap(),
+        ovc.algorithm,
+        ovc.exponent,
+        100,
+        128,
+    );
+    let mut constants = FragmentConstants {
+        viewport_translate: vec2(0.25, 0.0).into(),
+        max_iter: 100,
+        ..Default::default()
+    };
+    for offset in [vec2(-0.25, 0.0), vec2(-0.75, 0.0), vec2(0.25, 0.2)] {
+        constants.flags = Flags::empty().into();
+        let direct = engine::render(&constants, &ovc, offset, &points);
+        constants.flags = Flags::PERTURBATION_MODE.into();
+        let perturbed = engine::render(&constants, &ovc, offset, &points);
+        assert_eq!(perturbed.iters_whole(), direct.iters_whole(), "{offset:?}");
+        if !direct.inside() {
+            assert_eq!(
+                perturbed.iters_fraction(),
+                direct.iters_fraction(),
+                "{offset:?}"
+            );
+        }
+    }
+}
+
+#[test]
 fn real_reference_records_rounding_direction() {
     #![allow(clippy::cast_possible_truncation)]
     let y = f64::from(1e-10_f32);

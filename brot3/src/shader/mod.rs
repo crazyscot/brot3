@@ -233,6 +233,13 @@ mod tests {
         assert_eq!(perturbation(&state, true), Some(1.0));
         state.exponent = Exponent::Real(0.5).into();
         assert_eq!(perturbation(&state, true), Some(0.0));
+        state.algorithm = Algorithm::Mandeldrop;
+        state.exponent = Exponent::Integer(3).into();
+        assert_eq!(perturbation(&state, true), Some(1.0));
+        state.exponent = Exponent::Real(2.5).into();
+        assert_eq!(perturbation(&state, true), Some(1.0));
+        state.exponent = Exponent::Real(0.5).into();
+        assert_eq!(perturbation(&state, true), Some(0.0));
         state.algorithm = Algorithm::BurningShip;
         state.exponent = Exponent::Integer(2).into();
         assert_eq!(perturbation(&state, true), Some(0.0));

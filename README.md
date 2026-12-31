@@ -2,9 +2,11 @@
 
 An interactive fractal explorer.
 
-Deep zooms of the Mandelbrot and Mandelbar sets use perturbation for both integer and real
+Deep zooms of the Mandelbrot, Mandelbar and Mandeldrop sets use perturbation for both integer and real
 exponents. Real powers use the principal complex branch, including its cut
 along the negative real axis.
+For Mandeldrop, a reference centred on the reciprocal's pole and pixels far
+from their reference use direct iteration instead, with its usual precision limits.
 
 This is my third Mandelbrotter.
 [`brot2`](https://github.com/crazyscot/brot2) was the previous incarnation, an interactive GTK+ application.

@@ -49,7 +49,7 @@ impl super::Controller {
                     .frame(egui::Frame::window(&ctx.global_style()).fill(egui::Color32::DARK_RED).inner_margin(10.0))
                     .show(ctx, |ui| {
                         let _ = ui.label(
-                        "Perturbation mode supports Mandelbrot and Mandelbar with integer powers or real powers from 2 to 20.",
+                        "Perturbation mode supports Mandelbrot, Mandelbar and Mandeldrop with integer powers or real powers from 2 to 20.",
                     );
                 });
         }

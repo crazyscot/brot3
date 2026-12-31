@@ -93,7 +93,29 @@ pub fn render(
     reference_points: &[ReferencePoint],
 ) -> PointResult {
     let point = offset + constants.viewport_translate;
-    let dc = Complex::from(offset);
+    let mut dc = Complex::from(offset);
+    let mut perturb = constants.flags.contains(Flags::PERTURBATION_MODE);
+
+    if override_consts.algorithm == Algorithm::Mandeldrop {
+        let centre: Vec2 = constants.viewport_translate.into();
+        let centre_scale = centre.abs().max_element();
+        let offset_scale = offset.abs().max_element();
+        let reference = reference_points.get(1).map(|p| Vec2::from(p.position));
+        if !centre.is_finite()
+            || centre_scale == 0.0
+            || offset_scale > 0.25 * centre_scale
+            || reference.is_none_or(|p| !p.is_finite())
+        {
+            perturb = false;
+        } else if perturb {
+            // Use the rounded high-precision reciprocal from the first reference point.
+            let scaled_point = Complex::from(point / centre_scale);
+            let scaled_offset = Complex::from(offset / centre_scale);
+            let conjugate = Complex::new(scaled_point.re, -scaled_point.im);
+            let ratio = scaled_offset * conjugate / scaled_point.abs_sq();
+            dc = -ratio * Complex::from(reference.expect("reference checked above"));
+        }
+    }
 
     let c = if override_consts.algorithm == Algorithm::Mandeldrop {
         Complex::from(point).recip()
@@ -121,7 +143,7 @@ pub fn render(
 
     let mut result: PointResult;
 
-    if constants.flags.contains(Flags::PERTURBATION_MODE) {
+    if perturb {
         result = exponent_monomorph!(override_consts.exponent, run_fractal, MandelbrotPerturbed);
     } else {
         result = exponent_monomorph!(override_consts.exponent, run_fractal, MandelbrotFamily);
@@ -739,6 +761,11 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
     // In perturbation mode, we always use the centre of the viewport as the reference
     // iteration. The orbit is computed at the precision of the centre, so make sure that is enough.
     let centre = centre.with_min_precision(precision_bits);
+    // At the pole there is no reference orbit. Pixels use direct iteration instead.
+    if algorithm == Algorithm::Mandeldrop && centre.is_zero() {
+        points.push(ReferencePoint::default());
+        return;
+    }
     let c_inv: CBig; // Holds inverse if needed, else unused.
     let mut c_to_use = &centre;
     if algorithm == Algorithm::Mandeldrop {

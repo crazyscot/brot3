@@ -579,6 +579,7 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
         assert_similar(name, 8, &expected, &perturbed);
     }
 
+    let inverse = |z: glam::DVec2| glam::dvec2(z.x, -z.y) / z.length_squared();
     for (name, exponent, centre, zoom, compare_cpu) in [
         (
             "mandelbar deep",
@@ -623,6 +624,80 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
             viewport_zoom: zoom.into(),
             viewport_size: size,
             max_iter: 200,
+            ..UiState::default()
+        };
+        let mut points = Vec::new();
+        mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            &state.viewport_translate,
+            state.algorithm,
+            state.exponent,
+            state.max_iter,
+            state.precision_bits(),
+        );
+        let (constants, perturbed) = gpu_render(&state, &points)?;
+        let expected = if compare_cpu {
+            brot3::util::render_frame(&constants, &OverrideConstants::from(&state), &points, false)
+        } else {
+            gpu_render(&state, &[])?.1
+        };
+        assert_similar(name, 8, &expected, &perturbed);
+    }
+
+    for (name, exponent, centre, zoom, compare_cpu) in [
+        (
+            "mandeldrop deep",
+            Exponent::Integer(2),
+            glam::dvec2(-0.5, 0.0),
+            1e8,
+            true,
+        ),
+        (
+            "mandeldrop cubic",
+            Exponent::Integer(3),
+            inverse(glam::dvec2(
+                0.340_625_019_316_606_4,
+                1.271_229_878_418_706_3,
+            )),
+            1e8,
+            true,
+        ),
+        (
+            "mandeldrop real integer",
+            Exponent::Real(2.0),
+            glam::dvec2(-0.5, 0.0),
+            1e8,
+            true,
+        ),
+        (
+            "mandeldrop real",
+            Exponent::Real(2.5),
+            inverse(glam::dvec2(0.379_476_337_822_029, 0.745_579_799_433_183_5)),
+            1e7,
+            true,
+        ),
+        (
+            "mandeldrop pole",
+            Exponent::Integer(2),
+            glam::dvec2(0.0, 0.0),
+            0.3,
+            false,
+        ),
+        (
+            "mandeldrop wide",
+            Exponent::Real(2.5),
+            glam::dvec2(-1.0, 0.1),
+            0.3,
+            false,
+        ),
+    ] {
+        let state = UiState {
+            algorithm: brot3::data::Algorithm::Mandeldrop,
+            exponent: exponent.into(),
+            viewport_translate: CBig::try_from_dvec2(centre)?,
+            viewport_zoom: zoom.into(),
+            viewport_size: size,
+            max_iter: 400,
             ..UiState::default()
         };
         let mut points = Vec::new();

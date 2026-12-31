@@ -29,6 +29,22 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let complex_offset = (coord - 0.5 * size) * pixel_spacing;
     let c0 = complex_offset + constants.viewport_translate;
     let c = const_for_algorithm(c0);
+    var dc = complex_offset;
+    var use_perturbation = PERTURBATION;
+    if (PERTURBATION && ALGORITHM == Algorithm_Mandeldrop) {
+        let centre_scale = max(abs(constants.viewport_translate.x), abs(constants.viewport_translate.y));
+        let offset_scale = max(abs(complex_offset.x), abs(complex_offset.y));
+        if (any_inf(constants.viewport_translate) || centre_scale == 0.0 || offset_scale > 0.25 * centre_scale || constants.ref_len < 2u) {
+            use_perturbation = false;
+        } else if (any_inf(reference_points[1].position)) {
+            use_perturbation = false;
+        } else {
+            // 1/(centre + offset) - 1/centre = -(offset / (centre + offset)) / centre.
+            // Scale the division to avoid underflow near the pole.
+            let ratio = c_div(complex_offset / centre_scale, c0 / centre_scale);
+            dc = -c_mul(ratio, reference_points[1].position);
+        }
+    }
     var z = vec2<f32>(0.0, 0.0);
     var prev_z: vec2<f32>;
     var iter: u32 = 0u;
@@ -57,8 +73,8 @@ fn mandelbrot_pixel(coord: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
         z = pre_modify_point(z);
         prev_z = z;
         prev_norm_sqr = norm_sqr;
-        if (PERTURBATION) {
-            z = perturb_step(&orbit, complex_offset);
+        if (use_perturbation) {
+            z = perturb_step(&orbit, dc);
         } else {
             if (INTEGER_POWER) {
                 z = c_powi(z, POWER_I);
