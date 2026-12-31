@@ -1,9 +1,39 @@
+//! Shader variant selection for runtime and build orchestration.
+
+use crate::state::UiState;
 use std::{borrow::Cow, fmt::Display, str::FromStr};
 
 use internment::Intern;
 
-use super::ShaderVariant;
-use crate::state::UiState;
+#[derive(
+    Copy,
+    Clone,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    Hash,
+    strum::EnumString,
+    strum::Display,
+    strum::IntoStaticStr,
+    strum::FromRepr,
+    strum::EnumIter,
+)]
+#[allow(missing_docs)]
+/// Represents the different shader variants available for rendering
+///
+/// This is not currently very useful but is retained for now in case future plans for deeper maths require it.
+pub enum ShaderVariant {
+    #[default]
+    Standard,
+}
+
+impl From<&UiState> for ShaderVariant {
+    fn from(_state: &UiState) -> Self {
+        // Differences between states are currently handled by pipeline overrides.
+        Self::Standard
+    }
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 /// A key used to identify a specific shader variant and colourer combination.
