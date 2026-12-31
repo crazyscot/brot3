@@ -2,7 +2,7 @@
 
 An interactive fractal explorer.
 
-Deep zooms of the Mandelbrot set use perturbation for both integer and real
+Deep zooms of the Mandelbrot and Mandelbar sets use perturbation for both integer and real
 exponents. Real powers use the principal complex branch, including its cut
 along the negative real axis.
 

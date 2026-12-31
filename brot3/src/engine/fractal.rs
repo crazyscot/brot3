@@ -36,7 +36,7 @@ use core::marker::PhantomData;
 use crate::{
     Complex, Vec2,
     data::{
-        Algorithm, BoundaryClass, Flags, FragmentConstants, PointResult, PushExponent,
+        Algorithm, BoundaryClass, Flags, FragmentConstants, NumericType, PointResult, PushExponent,
         ReferencePoint,
     },
     maths::Exponentiator,
@@ -611,15 +611,24 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     // References: https://mrob.com/pub/muency/bivariatelinearapproximati.html
     // https://fractalforums.org/fractal-mathematics-and-new-theories/28/another-solution-to-perturbation-glitches/4360
 
-    // let params = &consts.modifiers;
     let exponent = consts.exponentiator;
     let power = exponent.power();
+    let conjugate = consts.algorithm == Algorithm::Mandelbar;
+    let conjugate_if_needed = |z: Complex| {
+        if conjugate {
+            Complex::new(z.re, -z.im)
+        } else {
+            z
+        }
+    };
+    let ref_z = conjugate_if_needed(vars.next_refpoint);
+    let dz = conjugate_if_needed(vars.dz_perturb);
 
     // Here's our old friend z := z^n + c, in perturbation form.
     let delta = if power.fract() == 0.0 {
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let n = power as u32;
-        crate::maths::power_delta(vars.next_refpoint, vars.dz_perturb, n)
+        crate::maths::power_delta(ref_z, dz, n)
     } else {
         let reference = consts
             .reference_points
@@ -627,10 +636,10 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
             .copied()
             .unwrap_or_default();
         crate::maths::real_power_delta(
-            vars.next_refpoint,
-            vars.dz_perturb,
+            ref_z,
+            dz,
             power,
-            reference.error.into(),
+            conjugate_if_needed(reference.error.into()).into(),
             reference.power.into(),
         )
     };
@@ -718,6 +727,7 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
     use crate::BigComplexExt as _;
 
     let power = f32::from(exponent);
+    let real_exponent = *exponent.typ == NumericType::Float;
     let real_power = CBig::try_new(f64::from(power), 0.0)
         .expect("exponent must be finite")
         .with_min_precision(precision_bits);
@@ -754,7 +764,7 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
         } else if !z.is_zero() {
             z = z.powf(&real_power);
         }
-        if power.fract() != 0.0 {
+        if real_exponent {
             points.last_mut().expect("reference starts at zero").power = z.as_vec2().into();
         }
 
@@ -795,7 +805,7 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
                 std::cmp::Ordering::Greater => 1.0,
             }
         };
-        let error = if power.fract() == 0.0 {
+        let error = if !real_exponent {
             Vec2::ZERO
         } else {
             Vec2::new(error_sign(z.re(), point.x), error_sign(z.im(), point.y))

@@ -139,7 +139,7 @@ impl UiState {
                 (PushExponent::MIN..=PushExponent::MAX).contains(&self.exponent.real)
             }
         };
-        self.algorithm == Algorithm::Mandelbrot && exponent_supported
+        matches!(self.algorithm, Algorithm::Mandelbrot | Algorithm::Mandelbar) && exponent_supported
     }
 
     /// Replaces this struct with the other, except for the unserialised fields (which are

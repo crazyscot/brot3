@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 
 use brot3::{
     BigComplexExt as _, CBig,
-    data::{Exponent, Flags, FragmentConstants, PushExponent, ReferencePoint},
+    data::{Algorithm, Exponent, Flags, FragmentConstants, PushExponent, ReferencePoint},
     engine,
     shader::OverrideConstants,
     state::ViewportZoom,
@@ -257,6 +257,152 @@ fn perturbed_real_powers_match_direct_f64() {
             mismatches * 100 <= checked,
             "p={power}: {mismatches}/{checked} stable pixels differ"
         );
+    }
+}
+
+#[test]
+fn perturbed_mandelbar_matches_direct_f64() {
+    const MAX_ITER: u32 = 200;
+    for (exponent, centre, spacing) in [
+        (Exponent::Integer(2), dvec2(-2.0, 0.0), 1e-8),
+        (Exponent::Integer(3), dvec2(-0.5, 0.2), 0.01),
+        (Exponent::Real(2.0), dvec2(-2.0, 0.0), 1e-8),
+        (Exponent::Real(2.5), dvec2(-1.0, 0.0), 0.01),
+    ] {
+        let power = f64::from(f32::from(PushExponent::from(exponent)));
+        let ovc = OverrideConstants {
+            algorithm: Algorithm::Mandelbar,
+            exponent: exponent.into(),
+            ..Default::default()
+        };
+        let mut points = vec![];
+        engine::mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            &CBig::try_new(centre.x, centre.y).unwrap(),
+            ovc.algorithm,
+            ovc.exponent,
+            MAX_ITER,
+            160,
+        );
+        let constants = FragmentConstants {
+            flags: Flags::PERTURBATION_MODE.into(),
+            max_iter: MAX_ITER,
+            ..Default::default()
+        };
+        let direct = |c: DVec2| {
+            let mut z = DVec2::ZERO;
+            for iter in 1..=MAX_ITER {
+                let z_conj = dvec2(z.x, -z.y);
+                let radius = z_conj.length().powf(power);
+                let angle = z_conj.y.atan2(z_conj.x) * power;
+                z = dvec2(radius * angle.cos(), radius * angle.sin()) + c;
+                if z.length_squared() >= 100.0 {
+                    return iter;
+                }
+            }
+            MAX_ITER
+        };
+        let (mut checked, mut mismatches, mut first, mut varied) = (0, 0, None, false);
+        for y in -10..10 {
+            for x in -10..10 {
+                #[allow(clippy::cast_possible_truncation)]
+                let offset = (dvec2(f64::from(x) + 0.5, f64::from(y) + 0.5) * spacing).as_vec2();
+                let c = centre + offset.as_dvec2();
+                let expected = direct(c);
+                if [DVec2::X, DVec2::Y, DVec2::NEG_X, DVec2::NEG_Y]
+                    .iter()
+                    .any(|&d| direct(c + d * spacing * 1e-3) != expected)
+                {
+                    continue;
+                }
+                let result = engine::render(&constants, &ovc, offset, &points);
+                let actual = if result.inside() {
+                    MAX_ITER
+                } else {
+                    result.iters_whole()
+                };
+                mismatches += usize::from(actual != expected);
+                varied |= first.is_some_and(|previous| previous != expected);
+                first = Some(expected);
+                checked += 1;
+            }
+        }
+        assert!(
+            checked > 200 && varied,
+            "{exponent:?}: {checked} stable pixels"
+        );
+        assert!(
+            mismatches * 100 <= checked,
+            "{exponent:?}: {mismatches}/{checked} stable pixels differ"
+        );
+    }
+}
+
+#[test]
+fn real_integer_reference_records_power() {
+    for algorithm in [Algorithm::Mandelbrot, Algorithm::Mandelbar] {
+        let mut points = vec![];
+        engine::mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            &CBig::try_new(0.25, 0.5).unwrap(),
+            algorithm,
+            Exponent::Real(2.0).into(),
+            3,
+            128,
+        );
+        let expected = if algorithm == Algorithm::Mandelbar {
+            vec2(-0.1875, -0.25)
+        } else {
+            vec2(-0.1875, 0.25)
+        };
+        assert_eq!(Vec2::from(points[1].power), expected);
+    }
+}
+
+#[test]
+fn mandelbar_real_power_crosses_branch_cut_with_rounded_reference() {
+    let centre = CBig::try_new(-1.0, 1e-46).unwrap();
+    let ovc = OverrideConstants {
+        algorithm: Algorithm::Mandelbar,
+        exponent: Exponent::Real(2.5).into(),
+        ..Default::default()
+    };
+    let mut points = vec![];
+    engine::mandelbrot_perturbed_compute_reference_iters(
+        &mut points,
+        &centre,
+        ovc.algorithm,
+        ovc.exponent,
+        100,
+        256,
+    );
+    assert_eq!(points[1].position.y, 0.0);
+    assert_eq!(points[1].error.y, 1.0);
+    let constants = FragmentConstants {
+        flags: Flags::PERTURBATION_MODE.into(),
+        max_iter: 100,
+        ..Default::default()
+    };
+    for offset_y in [-1e-38_f32, 1e-38] {
+        let c = dvec2(-1.0, 1e-46 + f64::from(offset_y));
+        let mut z = DVec2::ZERO;
+        let mut expected = 100;
+        for iter in 1..=100 {
+            let conjugate = dvec2(z.x, -z.y);
+            let angle = conjugate.y.atan2(conjugate.x) * 2.5;
+            z = conjugate.length().powf(2.5) * dvec2(angle.cos(), angle.sin()) + c;
+            if z.length_squared() >= 100.0 {
+                expected = iter;
+                break;
+            }
+        }
+        let result = engine::render(&constants, &ovc, vec2(0.0, offset_y), &points);
+        let actual = if result.inside() {
+            100
+        } else {
+            result.iters_whole()
+        };
+        assert_eq!(actual, expected, "offset={offset_y}, result={result:?}");
     }
 }
 
