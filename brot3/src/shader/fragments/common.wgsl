@@ -29,6 +29,7 @@ override PERTURBATION: bool = false;
 // Derived constants, do not pass as pipeline overrides
 override POWER_I: u32 = u32(POWER_F);
 override LOG2_POWER_F: f32 = log2(POWER_F);
+override PERTURB_SERIES_TERMS: u32 = max(14u, min(POWER_I, 17u) + 3u);
 
 @group(0) @binding(0)
 var<storage, read> reference_points: array<ReferencePoint>;

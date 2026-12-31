@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "state": {
+    "viewport_translate": {
+      "re": [
+        "-589211461603762764216305",
+        -79
+      ],
+      "im": [
+        "-11461660328911057727789",
+        -74
+      ]
+    },
+    "viewport_zoom": 11367.051152838121,
+    "algorithm": "Mandelbrot",
+    "max_iter": 250,
+    "palette": {
+      "colourer": "Neon2",
+      "brightness_style": "Standard",
+      "gradient": 1.0,
+      "offset": 0.0,
+      "smooth_colour": true
+    },
+    "exponent": {
+      "real": 2.1
+    },
+    "iteration_cull": false
+  }
+}

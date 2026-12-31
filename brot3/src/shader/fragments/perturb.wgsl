@@ -42,6 +42,30 @@ fn real_pow_with_side(z: ComplexF32, error: ComplexF32, p: f32) -> ComplexF32 {
     return c_powf(z, p);
 }
 
+fn next_binomial_term(term: ComplexF32, q: ComplexF32, p: f32, k: u32) -> ComplexF32 {
+    let kf = f32(k);
+    return c_mul(term, q) * ((p - (kf - 1.0)) / kf);
+}
+
+fn real_power_series(q: ComplexF32, p: f32) -> ComplexF32 {
+    var term = q * p;
+    var sum = term;
+    // For 2 <= p <= 20 and |q| <= 3/8, the omitted tail is below 4e-9 * |q|.
+    for (var k = 2u; k <= PERTURB_SERIES_TERMS; k++) {
+        term = next_binomial_term(term, q, p, k);
+        sum += term;
+    }
+    // The infinity-norm cutoff can round up for subnormal values. Retain the original
+    // 32-term calculation if q is outside a conservative margin of the bound.
+    if (!(dot(q, q) <= 0.1369)) {
+        for (var k = PERTURB_SERIES_TERMS + 1u; k <= 32u; k++) {
+            term = next_binomial_term(term, q, p, k);
+            sum += term;
+        }
+    }
+    return sum;
+}
+
 fn real_power_delta(z: ComplexF32, dz: ComplexF32, p: f32, error: ComplexF32, reference_power: ComplexF32) -> ComplexF32 {
     let scale = max(abs(z.x), abs(z.y));
     let delta_scale = max(abs(dz.x), abs(dz.y));
@@ -54,14 +78,7 @@ fn real_power_delta(z: ComplexF32, dz: ComplexF32, p: f32, error: ComplexF32, re
     let zs = z / scale;
     let ds = dz / scale;
     let q = c_mul(ds, c_conj(zs)) / dot(zs, zs);
-    // The infinity-norm cutoff bounds |q| by sqrt(2)/4.
-    var term = q * p;
-    var sum = term;
-    for (var k = 2u; k <= 32u; k++) {
-        let kf = f32(k);
-        term = c_mul(term, q) * ((p - (kf - 1.0)) / kf);
-        sum += term;
-    }
+    let sum = real_power_series(q, p);
     let pixel_im = z.y + dz.y;
     let pixel_re = z.x + dz.x;
     let pixel_left = pixel_re < 0.0 || (pixel_re == 0.0 && error.x < 0.0);

@@ -232,6 +232,25 @@ mod tests {
     }
 
     #[test]
+    fn perturbation_series_truncation_bound() {
+        let radius: f64 = 3.0 / 8.0;
+        for lower in 2_u16..20 {
+            // PERTURB_SERIES_TERMS is constant throughout each unit interval.
+            let terms = 14_u16.max(lower.min(17) + 3);
+            let upper = f64::from(lower + 1);
+            let lower = f64::from(lower);
+            let mut coefficient_bound = 1.0;
+            for j in 0..=terms {
+                let j = f64::from(j);
+                coefficient_bound *= (lower - j).abs().max((upper - j).abs()) / (j + 1.0);
+            }
+            // Subsequent term ratios are at most radius for every supported exponent.
+            let bound = coefficient_bound * radius.powi(i32::from(terms)) / (1.0 - radius);
+            assert!(bound < 4e-9, "power interval {lower}..{upper}: {bound}");
+        }
+    }
+
+    #[test]
     fn test_fragment_shader() {
         let shader = shader_source_for(
             ShaderType::Fragment,

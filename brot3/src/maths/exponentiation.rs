@@ -141,7 +141,7 @@ pub(crate) fn real_power_delta(
     let zs = z / scale;
     let ds = dz / scale;
     let q = ds * Complex::new(zs.re, -zs.im) / zs.abs_sq();
-    // The infinity-norm cutoff bounds |q| by sqrt(2)/4.
+    // Keep all 32 terms here as a numerical reference for the shorter shader series.
     let mut term = q * p;
     let mut sum = term;
     for k in 2..=32 {

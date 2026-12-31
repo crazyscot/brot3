@@ -135,6 +135,194 @@ fn merged_fragment_shader_power_modes() -> Result<(), Box<dyn std::error::Error>
     Ok(())
 }
 
+#[test]
+#[allow(clippy::too_many_lines)]
+fn merged_real_power_series_accuracy() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3::{
+        BigComplexExt as _, CBig,
+        shader::{ShaderKey, ShaderType, shader_source_for},
+    };
+
+    if skip_gpu_in_ci() {
+        return Ok(());
+    }
+
+    let instance =
+        wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
+    let adapter = futures::executor::block_on(
+        instance.request_adapter(&wgpu::RequestAdapterOptions::default()),
+    )?;
+    let (device, queue) =
+        futures::executor::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
+            required_features: wgpu::Features::IMMEDIATES,
+            required_limits: wgpu::Limits {
+                max_immediate_size: 128,
+                ..Default::default()
+            },
+            ..Default::default()
+        }))?;
+    let source = format!(
+        r"{}
+@group(0) @binding(1) var<storage, read_write> series_test: array<vec2<f32>>;
+
+@compute @workgroup_size(1)
+fn test_series() {{
+    series_test[0] = vec2<f32>(f32(PERTURB_SERIES_TERMS), 0.0);
+    series_test[1] = real_power_series(vec2<f32>(-0.25, 0.25), POWER_F);
+    series_test[2] = real_power_series(vec2<f32>(0.25, 0.25), POWER_F);
+    series_test[3] = real_power_series(vec2<f32>(1e-10, -1e-10), POWER_F);
+    series_test[4] = real_power_series(vec2<f32>(-0.9, 0.0), POWER_F);
+    let upper = vec2<f32>(-1.0, 1e-5);
+    let lower = vec2<f32>(-1.0, -1e-5);
+    series_test[5] = real_power_delta(upper, vec2<f32>(0.0, -2e-5), POWER_F, vec2<f32>(), c_powf(upper, POWER_F));
+    series_test[6] = real_power_delta(lower, vec2<f32>(0.0, 2e-5), POWER_F, vec2<f32>(), c_powf(lower, POWER_F));
+}}
+",
+        shader_source_for(ShaderType::Compute, ShaderKey::default())
+    );
+    let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: None,
+        source: wgpu::ShaderSource::Wgsl(source.into()),
+    });
+    let size = 7 * 2 * std::mem::size_of::<f32>() as u64;
+    let result = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size,
+        usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
+        mapped_at_creation: false,
+    });
+    let staging = device.create_buffer(&wgpu::BufferDescriptor {
+        label: None,
+        size,
+        usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+        mapped_at_creation: false,
+    });
+    let powers = (2_u16..20).map(|n| f32::from(n) + 0.5).chain([
+        f32::from_bits(2.0_f32.to_bits() + 1),
+        2.1,
+        f32::from_bits(12.0_f32.to_bits() - 1),
+        12.0,
+        f32::from_bits(12.0_f32.to_bits() + 1),
+        f32::from_bits(17.0_f32.to_bits() - 1),
+        17.0,
+        f32::from_bits(17.0_f32.to_bits() + 1),
+        f32::from_bits(20.0_f32.to_bits() - 1),
+    ]);
+    for power in powers {
+        let constants = [("POWER_F", f64::from(power))];
+        let pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: None,
+            layout: None,
+            module: &module,
+            entry_point: Some("test_series"),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants: &constants,
+                ..Default::default()
+            },
+            cache: None,
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: None,
+            layout: &pipeline.get_bind_group_layout(0),
+            entries: &[wgpu::BindGroupEntry {
+                binding: 1,
+                resource: result.as_entire_binding(),
+            }],
+        });
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor::default());
+        {
+            let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor::default());
+            pass.set_pipeline(&pipeline);
+            pass.set_bind_group(0, &group, &[]);
+            pass.dispatch_workgroups(1, 1, 1);
+        }
+        encoder.copy_buffer_to_buffer(&result, 0, &staging, 0, size);
+        let _ = queue.submit(Some(encoder.finish()));
+        let (sender, receiver) = std::sync::mpsc::channel();
+        staging.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+            sender.send(r).unwrap();
+        });
+        let _ = device.poll(wgpu::PollType::wait_indefinitely())?;
+        receiver.recv()??;
+        let values =
+            bytemuck::cast_slice::<u8, f32>(&staging.slice(..).get_mapped_range()?).to_vec();
+        staging.unmap();
+
+        assert!(
+            (14.0..=20.0).contains(&values[0]) && values[0].fract().abs() < f32::EPSILON,
+            "power {power}: series length {}",
+            values[0]
+        );
+        let lower = f64::from(power.floor());
+        let upper = lower + 1.0;
+        let terms = f64::from(values[0]);
+        let mut coefficient_bound = 1.0;
+        for j in 0..=20_u16 {
+            if f64::from(j) > terms {
+                break;
+            }
+            let j = f64::from(j);
+            coefficient_bound *= (lower - j).abs().max((upper - j).abs()) / (j + 1.0);
+        }
+        let radius: f64 = 3.0 / 8.0;
+        let bound = coefficient_bound * radius.powf(terms) / (1.0 - radius);
+        assert!(bound < 4e-9, "power {power}: tail bound {bound}");
+
+        let one = CBig::try_new(1.0, 0.0)?.with_min_precision(160);
+        let p = CBig::try_new(f64::from(power), 0.0)?.with_min_precision(160);
+        let big = |x: f32, y: f32| {
+            CBig::try_new(f64::from(x), f64::from(y))
+                .unwrap()
+                .with_min_precision(160)
+        };
+        let actual = |index: usize| {
+            glam::dvec2(
+                f64::from(values[2 * index]),
+                f64::from(values[2 * index + 1]),
+            )
+        };
+        for (index, (x, y)) in [(-0.25_f32, 0.25_f32), (0.25, 0.25), (1e-10, -1e-10)]
+            .into_iter()
+            .enumerate()
+        {
+            let expected = ((&one + big(x, y)).powf(&p) - &one).as_dvec2();
+            let error = (actual(index + 1) - expected).length();
+            assert!(
+                error <= expected.length() * 2e-5,
+                "power {power}, q=({x}, {y}): error {error}, expected {expected}"
+            );
+        }
+
+        if power.to_bits() == 2.5_f32.to_bits() {
+            let q = f64::from(-0.9_f32);
+            let mut term = f64::from(power) * q;
+            let mut expected = term;
+            for k in 2_u16..=32 {
+                term *= q * (f64::from(power) - (f64::from(k) - 1.0)) / f64::from(k);
+                expected += term;
+            }
+            assert!(
+                (actual(4).x - expected).abs() < 2e-6,
+                "out-of-bound q should retain the 32-term result"
+            );
+        }
+
+        if (power.fract() - 0.5).abs() < f32::EPSILON {
+            for (index, y) in [(5, 1e-5_f32), (6, -1e-5_f32)] {
+                let z = big(-1.0, y);
+                let w = &z + big(0.0, -2.0 * y);
+                let expected = (w.powf(&p) - z.powf(&p)).as_dvec2();
+                let error = (actual(index) - expected).length();
+                assert!(
+                    error <= expected.length() * 2e-5,
+                    "power {power}, branch y={y}: error {error}, expected {expected}"
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
 /// Perturbed GPU renders should agree with an independent reference.
 #[test]
 fn merged_real_power_chaotic_stable_pixels() -> Result<(), Box<dyn std::error::Error>> {
