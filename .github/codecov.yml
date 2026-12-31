@@ -10,12 +10,8 @@ component_management:
     - component_id: engine # this is an identifier that should not be changed
       name: engine # this is a display name, and can be changed freely
       paths:
-        - engine/**
-    - component_id: cli
-      name: cli
-      paths:
-        - cli/**
+        - brot3/src/engine/**
     - component_id: ui
       name: ui
       paths:
-        - ui/**
+        - brot3/src/app/**
