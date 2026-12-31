@@ -11,10 +11,9 @@ use log::debug;
 use crate::state::UiState;
 
 mod shader_key;
-mod shader_variant;
 
 pub use shader_key::ShaderKey;
-pub use shader_variant::ShaderVariant;
+pub use shader_key::ShaderVariant;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::EnumString, strum::Display)]
 #[allow(missing_docs)]
