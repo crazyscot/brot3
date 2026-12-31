@@ -201,7 +201,6 @@ fn fragment_constants_wgsl_definition_matches_contract() {
         &[
             ("viewport_size", ExpectedType::NamedStruct("Size")),
             ("palette", ExpectedType::NamedStruct("Palette")),
-            ("inspector_point_pixel_address", ExpectedType::F32x2),
             ("viewport_translate", ExpectedType::F32x2),
             ("flags", ExpectedType::NamedStruct("WgslFlags")),
             ("viewport_zoom", ExpectedType::F32),

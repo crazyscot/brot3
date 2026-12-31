@@ -5,7 +5,7 @@
 use easy_cast::Cast as _;
 
 use crate::{
-    INSPECTOR_MARKER_SIZE, UVec3, Vec3Swizzles as _, Vec4, Vec4Swizzles as _,
+    UVec3, Vec3Swizzles as _, Vec4, Vec4Swizzles as _,
     data::{Flags, FragmentConstants, ReferencePoint},
     engine,
     shader::OverrideConstants,
@@ -42,106 +42,5 @@ pub(crate) fn main_fs(
 
     let colour = engine::colour_data(render_data, constants, override_consts);
 
-    // Draw the inspector marker
-    let dist = engine::new_york_distance(constants.inspector_point_pixel_address.into(), coord);
-    let component = if dist < INSPECTOR_MARKER_SIZE * 0.667 {
-        0.0
-    } else {
-        1.0
-    };
-    let inspector_colour = RgbVec(crate::Vec3::splat(component));
-
-    #[allow(clippy::needless_bitwise_bool, reason = "saves a branch on spir-v")]
-    let inspected =
-        if constants.flags.contains(Flags::INSPECTOR_ACTIVE) & (dist < INSPECTOR_MARKER_SIZE) {
-            inspector_colour
-        } else {
-            colour
-        };
-
-    *output = inspected.0.extend(1.0);
-}
-
-#[cfg(test)]
-#[cfg_attr(coverage_nightly, coverage(off))]
-mod tests {
-    use float_eq::assert_float_eq;
-
-    use super::{PackedRgba8, RgbVec};
-    use crate::{
-        UVec2, Vec2, Vec3, Vec4,
-        data::{Algorithm, Colourer, Flags, FragmentConstants, Palette, PushExponent},
-        engine::new_york_distance,
-        shader::OverrideConstants,
-        util::Size,
-        uvec2, uvec3, vec2, vec3, vec4,
-    };
-
-    fn test_frag_consts() -> FragmentConstants {
-        FragmentConstants {
-            flags: Flags::NEEDS_REITERATE.into(),
-            viewport_zoom: 0.3,
-            viewport_size: Size::new(1024, 1024),
-            max_iter: 10,
-            palette: Palette::default(),
-            ..Default::default()
-        }
-    }
-
-    #[test]
-    fn an_inspector_calls() {
-        let cases = &[
-            // Centre of inspector is black, up to distance 6
-            ((0.0, 0.0), (0.0, 0.0, 0.0)),
-            ((5.0, 0.0), (0.0, 0.0, 0.0)),
-            ((0.0, 5.0), (0.0, 0.0, 0.0)),
-            ((5.0, 1.0), (0.0, 0.0, 0.0)),
-            // 7 to 8 pixels out is white
-            ((7.0, 0.0), (1.0, 1.0, 1.0)),
-            ((8.0, 0.0), (1.0, 1.0, 1.0)),
-            // 10 or more pixels out is unaltered
-            ((9.0, 0.0), (0.0, 0.875, 0.875)),
-        ];
-        let mut empty = vec![]; // Complex
-
-        for (point, expect_rgb) in cases {
-            let mut res = Vec4::default();
-
-            // Set up to inspect the pixel we're rendering
-            let inspector = FragmentConstants {
-                flags: (Flags::INSPECTOR_ACTIVE | Flags::NEEDS_REITERATE).into(),
-                inspector_point_pixel_address: Vec2::from(*point).into(),
-                ..test_frag_consts()
-            };
-            crate::render(
-                vec4(0., 0., 0., 0.),
-                &inspector,
-                &OverrideConstants::default(),
-                empty.as_mut(),
-                &mut res,
-            );
-            let expected = Vec3::from(*expect_rgb).extend(1.0);
-            assert!(
-                res.abs_diff_eq(expected, 0.000_000_1),
-                "mismatch for point {point:?}: {res} vs {expected}"
-            );
-        }
-    }
-
-    #[test]
-    fn big_apple() {
-        let cases = &[
-            ((0.0f32, 0.0f32), (0.0f32, 0.0f32), 0.0),
-            ((0.0, 0.0), (0.0, 1.0), 1.0),
-            ((0.0, 0.0), (1.0, 0.0), 1.0),
-            ((0.0, 0.0), (1.0, 1.0), 2.0),
-        ];
-        for (a, b, result) in cases {
-            assert_float_eq!(
-                new_york_distance(Vec2::from(*a), Vec2::from(*b)),
-                result,
-                ulps <= 4
-            );
-        }
-    }
+    *output = colour.0.extend(1.0);
 }

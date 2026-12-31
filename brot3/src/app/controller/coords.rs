@@ -9,6 +9,9 @@ use crate::{
 use easy_cast::CastApprox as _;
 use easy_shader_runner::{ControllerTrait, egui};
 
+/// "Radius" of the inspector marker diamond, in physical pixels
+const INSPECTOR_MARKER_SIZE: f32 = 9.;
+
 #[allow(unused_results)]
 impl super::Controller {
     /// Calculates the decimal precision required to satisfactorily express a fractal part
@@ -140,12 +143,40 @@ impl super::Controller {
         });
         if ui.button("Close inspector").clicked() {
             self.inspector.active = false;
-            self.reiterate = true;
+        }
+    }
+
+    /// Paints the marker over the fractal at full resolution, underneath any windows
+    pub(crate) fn draw_inspector_marker(&self, ctx: &egui::Context) {
+        if !self.inspector.active {
+            return;
+        }
+        let scale = ctx.pixels_per_point();
+        let pixel = self
+            .complex_point_to_pixel(&self.inspector.position)
+            .as_vec2();
+        // The fractal fills the content rect
+        let centre = ctx.content_rect().min + egui::vec2(pixel.x, pixel.y) / scale;
+        let painter = ctx.layer_painter(egui::LayerId::background());
+        for (size, colour) in [
+            (INSPECTOR_MARKER_SIZE, egui::Color32::WHITE),
+            (INSPECTOR_MARKER_SIZE * 0.667, egui::Color32::BLACK),
+        ] {
+            let r = size / scale;
+            painter.add(egui::Shape::convex_polygon(
+                vec![
+                    centre + egui::vec2(0., -r),
+                    centre + egui::vec2(r, 0.),
+                    centre + egui::vec2(0., r),
+                    centre + egui::vec2(-r, 0.),
+                ],
+                colour,
+                egui::Stroke::NONE,
+            ));
         }
     }
 
     pub(crate) fn mouse_on_marker(&self) -> bool {
-        use crate::INSPECTOR_MARKER_SIZE;
         self.inspector.active
             && self
                 .mouse_position

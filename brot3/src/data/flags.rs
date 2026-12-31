@@ -18,7 +18,6 @@ bitflags::bitflags! {
 pub struct Flags : u32 {
     // TODO: Auto-sync these flag definitions with common.wgsl
     const NEEDS_REITERATE = 1 << 0; // Not used by wgsl
-    const INSPECTOR_ACTIVE = 1 << 1;
     const PERTURBATION_MODE = 1 << 2;
     const ITERATION_CULL = 1<<3;
 

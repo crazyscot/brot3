@@ -27,7 +27,3 @@ pub(crate) const DEFAULT_FRACTAL_PLANE_SIZE: f64 = 4.0;
 ///
 /// This happens to be what we get by default from winit on Linux.
 pub(crate) const NOMINAL_WINDOW_SIZE: UVec2 = uvec2(800, 600);
-
-pub(crate) fn new_york_distance(a: Vec2, b: Vec2) -> f32 {
-    (a.x - b.x).abs() + (a.y - b.y).abs()
-}

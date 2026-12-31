@@ -1,4 +1,3 @@
-const FLAG_INSPECTOR_ACTIVE: u32 = 1<<1;
 const FLAG_ITERATION_CULL: u32 = 1<<3;
 // TODO: Auto-sync these flag definitions with flags.rs
 // (there isn't a tidy way to do this right now; maybe a second-order macro, maybe we ditch bitflags)

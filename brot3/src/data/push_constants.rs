@@ -22,9 +22,7 @@ pub struct FragmentConstants {
     // Caution! Larger structs must be correctly aligned, hence the seemingly random ordering.
     /// window pixel size
     pub viewport_size: Size, // 64 bits
-    pub palette: Palette, // 64 bits
-    /// size of pixel cache grid we've allocated
-    pub inspector_point_pixel_address: WgslVec2, // 64 bits
+    pub palette: Palette,             // 64 bits
     pub viewport_translate: WgslVec2, // 64 bits
 
     pub flags: WgslFlags, // u32
@@ -56,7 +54,6 @@ impl Default for FragmentConstants {
             viewport_size: Size::new(0, 0),
             max_iter: Self::DEFAULT_MAX_ITER,
             palette: Palette::default(),
-            inspector_point_pixel_address: WgslVec2::default(),
             ref_len: 0,
         }
     }
