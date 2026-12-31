@@ -27,6 +27,7 @@ impl super::Controller {
         if self.state.viewport_size.y == 0 {
             return;
         }
+
         // Bottom centre of window
         let pos = (
             (self.state.viewport_size.x / 2).cast(),
@@ -116,13 +117,15 @@ impl super::Controller {
 
     pub(crate) fn context_menu_window(&mut self, ctx: &egui::Context, pos: DVec2) {
         let scale = ctx.pixels_per_point();
+        // Offset the menu so it doesn't immediately disappear, without moving the inspected point.
+        let menu_pos = pos - DVec2::splat(5.0);
         let r = egui::Window::new("right_click_menu")
             .frame(egui::Frame::NONE)
             .title_bar(false)
             .resizable(false)
             .fixed_pos([
-                f32::conv_approx(pos.x) / scale,
-                f32::conv_approx(pos.y) / scale,
+                f32::conv_approx(menu_pos.x) / scale,
+                f32::conv_approx(menu_pos.y) / scale,
             ])
             .show(ctx, |ui| {
                 if ui.button("Inspector...").clicked() {
@@ -336,5 +339,90 @@ impl super::Controller {
             .show(ctx, |ui| {
                 ui.label(egui::RichText::new("Saving...").size(36.));
             });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::cli::Args;
+    use easy_shader_runner::{
+        ControllerTrait as _,
+        winit::event::{ElementState, MouseButton},
+    };
+
+    #[test]
+    fn inspector_context_menu_marks_right_click() {
+        for scale in [1.0, 2.0] {
+            let mut controller = super::super::Controller::new(&Args::default());
+            controller.resize(glam::uvec2(800, 600));
+            let click = DVec2::new(430.0, 280.0);
+            controller.mouse_move(click);
+            controller.mouse_input(ElementState::Pressed, MouseButton::Right);
+
+            let ctx = egui::Context::default();
+            ctx.set_pixels_per_point(scale);
+            let run_frame = |controller: &mut super::super::Controller, events| {
+                let input = egui::RawInput {
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        egui::vec2(800.0 / scale, 600.0 / scale),
+                    )),
+                    events,
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    if let Some(pos) = controller.context_menu {
+                        controller.context_menu_window(ui.ctx(), pos);
+                    }
+                    controller.draw_inspector_marker(ui.ctx());
+                });
+                output.textures_delta.clear();
+                output
+            };
+
+            let _ = run_frame(&mut controller, vec![]);
+            let _ = run_frame(&mut controller, vec![]);
+            let menu_button = ctx
+                .memory(|memory| memory.area_rect(egui::Id::new(Some("right_click_menu"))))
+                .expect("context menu should be visible")
+                .center();
+            let _ = run_frame(
+                &mut controller,
+                vec![egui::Event::PointerMoved(menu_button)],
+            );
+            let _ = run_frame(
+                &mut controller,
+                vec![egui::Event::PointerButton {
+                    pos: menu_button,
+                    button: egui::PointerButton::Primary,
+                    pressed: true,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+            );
+            let output = run_frame(
+                &mut controller,
+                vec![egui::Event::PointerButton {
+                    pos: menu_button,
+                    button: egui::PointerButton::Primary,
+                    pressed: false,
+                    modifiers: egui::Modifiers::NONE,
+                }],
+            );
+
+            assert!(controller.inspector.active);
+            assert!(controller.context_menu.is_none());
+            let inspected_pixel = controller.complex_point_to_pixel(&controller.inspector.position);
+            assert!((inspected_pixel - click).length() < 1e-6);
+
+            let marker = output.shapes.iter().find_map(|shape| match &shape.shape {
+                egui::Shape::Path(path) if path.fill == egui::Color32::WHITE => Some(path),
+                _ => None,
+            });
+            let marker = marker.expect("inspector marker should be painted");
+            let centre = marker.points[0].lerp(marker.points[2], 0.5);
+            assert!((f64::from(centre.x * scale) - click.x).abs() < 1e-3);
+            assert!((f64::from(centre.y * scale) - click.y).abs() < 1e-3);
+        }
     }
 }
