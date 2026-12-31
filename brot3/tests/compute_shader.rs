@@ -1,6 +1,10 @@
 #![allow(missing_docs)]
 
-use std::{path::Path, time::Instant};
+use std::{
+    path::Path,
+    sync::{Mutex, MutexGuard, PoisonError},
+    time::Instant,
+};
 
 use brot3::app::compute::ComputeController;
 use brot3::data::{Exponent, Modifier};
@@ -18,21 +22,30 @@ const TEST_EXPONENTS: [Exponent; 8] = [
     Exponent::Real(21.5),
 ];
 
-fn skip_gpu_in_ci() -> bool {
-    let skip = std::env::var("CI").as_deref() == Ok("true");
-    if skip {
+// The Vulkan loader can segfault if one thread names a debug object while another creates or
+// destroys an instance, so GPU tests sharing a process (as under `cargo test`) must take turns.
+// Take this before creating any wgpu objects, so that it is released after they are dropped.
+fn lock_gpu() -> MutexGuard<'static, ()> {
+    static GPU: Mutex<()> = Mutex::new(());
+    GPU.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Returns `None` if the GPU test should be skipped
+fn lock_gpu_unless_ci() -> Option<MutexGuard<'static, ()>> {
+    if std::env::var("CI").as_deref() == Ok("true") {
         eprintln!("Skipping GPU test because CI=true");
+        return None;
     }
-    skip
+    Some(lock_gpu())
 }
 
 #[test]
 fn merged_shader_power_modes() -> Result<(), Box<dyn std::error::Error>> {
     use brot3::shader::ShaderConstants;
 
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let size = uvec2(64, 48);
     for exponent in TEST_EXPONENTS {
@@ -63,9 +76,9 @@ fn merged_shader_power_modes() -> Result<(), Box<dyn std::error::Error>> {
 fn merged_fragment_shader_power_modes() -> Result<(), Box<dyn std::error::Error>> {
     use brot3::shader::{ShaderConstants, ShaderType, shader_source_for};
 
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let instance =
         wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
@@ -143,9 +156,9 @@ fn merged_real_power_series_accuracy() -> Result<(), Box<dyn std::error::Error>>
         shader::{ShaderKey, ShaderType, shader_source_for},
     };
 
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let instance =
         wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
@@ -332,9 +345,9 @@ fn merged_real_power_chaotic_stable_pixels() -> Result<(), Box<dyn std::error::E
         shader::{OverrideConstants, ShaderConstants},
     };
 
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let size = uvec2(64, 48);
     let centre = glam::dvec2(0.356_782_485_802_418_3, 0.700_991_834_517_481_6);
@@ -506,9 +519,9 @@ fn compare_perturbation(
 #[test]
 fn merged_perturbation_matches_reference_mandelbrot() -> Result<(), Box<dyn std::error::Error>> {
     use brot3::{BigComplexExt as _, CBig};
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let size = uvec2(64, 48);
     // (description, exponent, centre, zoom, max_iter, compare with CPU)
@@ -599,9 +612,9 @@ fn merged_perturbation_matches_reference_mandelbrot() -> Result<(), Box<dyn std:
 #[test]
 fn merged_perturbation_matches_reference_mandelbar() -> Result<(), Box<dyn std::error::Error>> {
     use brot3::{BigComplexExt as _, CBig};
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let size = uvec2(64, 48);
     for (name, exponent, centre, zoom, compare_cpu) in [
@@ -658,9 +671,9 @@ fn merged_perturbation_matches_reference_mandelbar() -> Result<(), Box<dyn std::
 #[test]
 fn merged_perturbation_matches_reference_mandeldrop() -> Result<(), Box<dyn std::error::Error>> {
     use brot3::{BigComplexExt as _, CBig};
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let size = uvec2(64, 48);
     let inverse = |z: glam::DVec2| glam::dvec2(z.x, -z.y) / z.length_squared();
@@ -730,9 +743,9 @@ fn compare_modified_algorithm(
     deep_real: glam::DVec2,
 ) -> Result<(), Box<dyn std::error::Error>> {
     use brot3::{BigComplexExt as _, CBig};
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let size = uvec2(64, 48);
     for (exponent, centre, zoom, compare_cpu) in [
@@ -791,9 +804,9 @@ fn merged_perturbation_matches_reference_bird_of_prey() -> Result<(), Box<dyn st
 fn merged_perturbation_matches_reference_rebasing_parity() -> Result<(), Box<dyn std::error::Error>>
 {
     use brot3::{BigComplexExt as _, CBig};
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let size = uvec2(64, 48);
     let state = UiState {
@@ -823,9 +836,9 @@ fn merged_perturbation_matches_reference_rebasing_parity() -> Result<(), Box<dyn
 #[test]
 fn merged_perturbation_matches_reference_wide_view() -> Result<(), Box<dyn std::error::Error>> {
     use brot3::shader::OverrideConstants;
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     // A zoomed-out view, where most pixels escape in only a few iterations, so any disagreement
     // over the smoothed iteration count is obvious
@@ -844,9 +857,9 @@ fn merged_perturbation_matches_reference_wide_view() -> Result<(), Box<dyn std::
 #[test]
 fn merged_one_lone_coder_matches_cpu() -> Result<(), Box<dyn std::error::Error>> {
     use brot3::{data::Colourer, shader::OverrideConstants};
-    if skip_gpu_in_ci() {
+    let Some(_gpu_lock) = lock_gpu_unless_ci() else {
         return Ok(());
-    }
+    };
 
     let mut state = UiState {
         viewport_zoom: 0.25.into(),
@@ -863,6 +876,7 @@ fn merged_one_lone_coder_matches_cpu() -> Result<(), Box<dyn std::error::Error>>
 #[test]
 #[ignore = "This is a performance test, not a correctness test."]
 fn compute_shader_test() -> Result<(), Box<dyn std::error::Error>> {
+    let _gpu_lock = lock_gpu();
     let n_passes = 101;
     let render_size = uvec2(3840, 2160);
     let mut times = Vec::new();

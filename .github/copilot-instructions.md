@@ -10,13 +10,9 @@
 
 ### Running tests
 
-#### Prerequisites check
-
-- Run `cargo nextest --version`
-
 #### Running with nextest (only if prerequisites check passes)
 
-- Run the package test suite with `cargo nextest run -p brot3`.
+- Run the package test suite with `cargo nextest run --workspace`
 - Run a single test with `cargo nextest run -p brot3 -E 'test(~round_trip_basic)'` (replace `round_trip_basic` with a nextest filter expression such as `test(~substring)` or `test(/regex/)`; see `cargo nextest run --help` for filter syntax).
 
 #### Running with cargo test (ignore unless prerequisites check fails)
