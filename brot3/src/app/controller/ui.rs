@@ -93,7 +93,7 @@ impl super::Controller {
                 ctx,
                 *ui_state,
                 self.shader_last_elapsed.filter(|_| self.show_timings),
-                self.perturbation_mode.then_some(self.last_perturb_time),
+                (self.show_timings && self.perturbation_mode).then_some(self.last_perturb_time),
             );
         }
         if self.keyboard_help {

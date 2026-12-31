@@ -174,6 +174,12 @@ impl super::Controller {
             Key::Named(NamedKey::F5) if pressed => {
                 self.show_fps = !self.show_fps;
             }
+            Key::Named(NamedKey::F6) if pressed => {
+                self.show_timings = !self.show_timings;
+                if self.show_timings {
+                    self.show_fps = true;
+                }
+            }
             Key::Named(NamedKey::F7) if pressed => {
                 self.fractal(false);
             }
