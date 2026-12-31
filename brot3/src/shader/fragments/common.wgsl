@@ -27,7 +27,7 @@ override ALGORITHM: u32 = Algorithm_Mandelbrot;
 override PERTURBATION: bool = false;
 
 @group(0) @binding(0)
-var<storage, read> reference_points: array<vec2<f32>>;
+var<storage, read> reference_points: array<ReferencePoint>;
 
 // Many years ago, my previous fractal plotter `brot2` had a bug where
 // the number of iterations was incorrectly clamped between passes.

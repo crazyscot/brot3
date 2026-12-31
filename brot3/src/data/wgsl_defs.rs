@@ -16,6 +16,7 @@ macro_rules! wgsl_types {
             WgslFlags,
             FragmentConstants,
             PointResult,
+            ReferencePoint,
         );
     };
 }

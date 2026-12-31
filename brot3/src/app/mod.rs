@@ -24,5 +24,5 @@ pub use ui_main::main;
 
 /// Absolute limit on the number of iterations, which also limits the size of the perturbation
 /// buffer.
-// N.B. This affects the perturbation buffer size. But it's only 2 * sizeof(f32) per point.
+// N.B. This affects the perturbation buffer size.
 const MAX_MAX_ITERATIONS: usize = 100_000;

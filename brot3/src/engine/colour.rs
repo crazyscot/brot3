@@ -391,7 +391,7 @@ mod tests {
             &consts,
             &override_consts,
             pt - consts.viewport_translate,
-            &[Vec2::ZERO; 0],
+            &[],
         );
         eprintln!("data: {data:?}");
         data.assert_no_subnormals();
@@ -423,7 +423,7 @@ mod tests {
             &consts,
             &override_consts,
             pt - consts.viewport_translate,
-            &[Vec2::ZERO; 0],
+            &[],
         );
         eprintln!("data: {data:?}");
         data.assert_no_subnormals();
@@ -453,7 +453,7 @@ mod tests {
             &consts,
             &override_consts,
             pt - consts.viewport_translate,
-            &[Vec2::ZERO; 0],
+            &[],
         );
         eprintln!("data: {data:?}");
         data.assert_no_subnormals();
@@ -483,7 +483,7 @@ mod tests {
             &consts,
             &override_consts,
             pt - consts.viewport_translate,
-            &[Vec2::ZERO; 0],
+            &[],
         );
         eprintln!("data: {data:?}");
         let result = super::colour_data(data, &consts, &override_consts);

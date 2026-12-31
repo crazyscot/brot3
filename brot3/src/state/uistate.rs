@@ -133,8 +133,13 @@ impl UiState {
     /// Is perturbation mode implemented for this algorithm and exponent?
     #[must_use]
     pub fn perturbation_implemented(&self) -> bool {
-        let integer_power = *self.exponent.typ == NumericType::Integer || self.exponent.is_two();
-        self.algorithm == Algorithm::Mandelbrot && integer_power
+        let exponent_supported = match *self.exponent.typ {
+            NumericType::Integer => true,
+            NumericType::Float => {
+                (PushExponent::MIN..=PushExponent::MAX).contains(&self.exponent.real)
+            }
+        };
+        self.algorithm == Algorithm::Mandelbrot && exponent_supported
     }
 
     /// Replaces this struct with the other, except for the unserialised fields (which are

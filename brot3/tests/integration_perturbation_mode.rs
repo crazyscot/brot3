@@ -4,7 +4,7 @@ use std::f64::consts::TAU;
 
 use brot3::{
     BigComplexExt as _, CBig,
-    data::{Flags, FragmentConstants, PushExponent},
+    data::{Exponent, Flags, FragmentConstants, PushExponent, ReferencePoint},
     engine,
     shader::OverrideConstants,
     state::ViewportZoom,
@@ -12,7 +12,7 @@ use brot3::{
 use glam::{DVec2, Vec2, dvec2, vec2};
 
 /// Sets up a render centred on the real axis, with its high-precision reference orbit
-fn reference_at(re: f64, max_iter: u32) -> (FragmentConstants, Vec<Vec2>) {
+fn reference_at(re: f64, max_iter: u32) -> (FragmentConstants, Vec<ReferencePoint>) {
     let mut points = vec![];
     engine::mandelbrot_perturbed_compute_reference_iters(
         &mut points,
@@ -170,6 +170,136 @@ fn perturbed_integer_powers_match_direct_f64() {
             counts.len()
         );
     }
+}
+
+#[test]
+fn perturbed_real_powers_match_direct_f64() {
+    const SPACING: f64 = 1e-9;
+    const MAX_ITER: u32 = 400;
+    for (power, centre) in [
+        (2.1, dvec2(0.269_269_289_234_639_4, 0.529_049_436_424_238_3)),
+        (2.5, dvec2(0.379_476_337_822_029, 0.745_579_799_433_183_5)),
+        (
+            3.25,
+            dvec2(0.534_974_645_613_954_6, 1.127_435_182_228_517_8),
+        ),
+        (
+            8.5,
+            dvec2(0.385_878_069_680_794_36, 0.758_157_663_925_809_2),
+        ),
+        (
+            19.5,
+            dvec2(0.936_279_995_765_299_5, 0.087_908_134_959_018_89),
+        ),
+    ] {
+        let exponent: PushExponent = Exponent::Real(power).into();
+        let power = f64::from(power);
+        let ovc = OverrideConstants {
+            exponent,
+            ..Default::default()
+        };
+        let mut points = vec![];
+        engine::mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            &CBig::try_new(centre.x, centre.y).unwrap(),
+            ovc.algorithm,
+            exponent,
+            MAX_ITER,
+            160,
+        );
+        let constants = FragmentConstants {
+            flags: Flags::PERTURBATION_MODE.into(),
+            max_iter: MAX_ITER,
+            ..Default::default()
+        };
+        let direct = |c: DVec2| {
+            let mut z = DVec2::ZERO;
+            for iter in 1..=MAX_ITER {
+                let r = z.length().powf(power);
+                let theta = z.y.atan2(z.x) * power;
+                z = dvec2(r * theta.cos(), r * theta.sin()) + c;
+                if z.length_squared() >= 100.0 {
+                    return iter;
+                }
+            }
+            MAX_ITER
+        };
+        let (mut checked, mut mismatches, mut first, mut varied) = (0, 0, None, false);
+        for y in -10..10 {
+            for x in -10..10 {
+                #[allow(clippy::cast_possible_truncation)]
+                let offset = (dvec2(f64::from(x) + 0.5, f64::from(y) + 0.5) * SPACING).as_vec2();
+                let c = centre + offset.as_dvec2();
+                let expected = direct(c);
+                if [DVec2::X, DVec2::Y, DVec2::NEG_X, DVec2::NEG_Y]
+                    .iter()
+                    .any(|&d| direct(c + d * SPACING * 1e-3) != expected)
+                {
+                    continue;
+                }
+                let result = engine::render(&constants, &ovc, offset, &points);
+                let actual = if result.inside() {
+                    MAX_ITER
+                } else {
+                    result.iters_whole()
+                };
+                mismatches += usize::from(actual != expected);
+                varied |= first.is_some_and(|previous| previous != expected);
+                first = Some(expected);
+                checked += 1;
+            }
+        }
+        assert!(
+            checked > 200 && varied,
+            "p={power}: {checked} stable pixels"
+        );
+        assert!(
+            mismatches * 100 <= checked,
+            "p={power}: {mismatches}/{checked} stable pixels differ"
+        );
+    }
+}
+
+#[test]
+fn real_reference_records_rounding_direction() {
+    #![allow(clippy::cast_possible_truncation)]
+    let y = f64::from(1e-10_f32);
+    let centre = CBig::try_new(-1.0, y).unwrap().with_min_precision(160)
+        + CBig::try_new(0.0, 1e-20).unwrap().with_min_precision(160);
+    let mut points = vec![];
+    engine::mandelbrot_perturbed_compute_reference_iters(
+        &mut points,
+        &centre,
+        OverrideConstants::default().algorithm,
+        Exponent::Real(2.5).into(),
+        3,
+        160,
+    );
+    assert_eq!(points[1].position.y, y as f32);
+    assert_eq!(points[1].error.y, 1.0);
+    assert!(points[2].position.is_finite());
+}
+
+#[test]
+fn real_reference_handles_zero_and_large_centres() {
+    let mut points = vec![];
+    let exponent = Exponent::Real(2.5).into();
+    for (centre, max_iter) in [
+        (CBig::try_new(0.0, 0.0).unwrap(), 3),
+        (CBig::try_new(1e100, 0.0).unwrap(), 3),
+    ] {
+        engine::mandelbrot_perturbed_compute_reference_iters(
+            &mut points,
+            &centre,
+            OverrideConstants::default().algorithm,
+            exponent,
+            max_iter,
+            160,
+        );
+        assert!(points.len() > 1);
+    }
+    assert!(points[1].position.x.is_infinite());
+    assert_eq!(points[1].error.x, -1.0);
 }
 
 #[test]

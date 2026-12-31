@@ -120,6 +120,39 @@ fn assert_expected_type(
 }
 
 #[test]
+fn reference_point_layout_matches_shader() {
+    use brot3::data::ReferencePoint;
+    use std::mem::{offset_of, size_of};
+
+    let module = parse_module();
+    assert_struct_members(
+        &module,
+        "ReferencePoint",
+        &[
+            ("position", ExpectedType::F32x2),
+            ("error", ExpectedType::F32x2),
+            ("power", ExpectedType::F32x2),
+        ],
+    );
+    let ty = &module.types[find_named_type(&module, "ReferencePoint")];
+    let TypeInner::Struct { members, span } = &ty.inner else {
+        unreachable!()
+    };
+    assert_eq!(*span as usize, size_of::<ReferencePoint>());
+    assert_eq!(
+        members
+            .iter()
+            .map(|member| member.offset as usize)
+            .collect::<Vec<_>>(),
+        [
+            offset_of!(ReferencePoint, position),
+            offset_of!(ReferencePoint, error),
+            offset_of!(ReferencePoint, power),
+        ]
+    );
+}
+
+#[test]
 fn fragment_constants_wgsl_definition_matches_contract() {
     let module = parse_module();
 
@@ -134,6 +167,7 @@ fn fragment_constants_wgsl_definition_matches_contract() {
             name, gv.space, module.types[gv.ty].name
         );
     }
+
     assert!(
         has_immediate_fragment_constants,
         "Expected var<immediate> constants: FragmentConstants in WGSL"

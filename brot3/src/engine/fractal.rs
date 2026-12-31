@@ -35,7 +35,10 @@ use core::marker::PhantomData;
 
 use crate::{
     Complex, Vec2,
-    data::{Algorithm, BoundaryClass, Flags, FragmentConstants, PointResult, PushExponent},
+    data::{
+        Algorithm, BoundaryClass, Flags, FragmentConstants, PointResult, PushExponent,
+        ReferencePoint,
+    },
     maths::Exponentiator,
 };
 
@@ -87,7 +90,7 @@ pub fn render(
     constants: &FragmentConstants,
     override_consts: &OverrideConstants,
     offset: Vec2,
-    reference_points: &[Vec2],
+    reference_points: &[ReferencePoint],
 ) -> PointResult {
     let point = offset + constants.viewport_translate;
     let dc = Complex::from(offset);
@@ -157,7 +160,7 @@ where
     dc: Complex,
     /// Reference points (only used in perturbation mode)
     #[doc(hidden)]
-    pub reference_points: &'a [Vec2],
+    pub reference_points: &'a [ReferencePoint],
     /// Cache of the first reference point (only used in perturbation mode)
     reference_point_0: Complex,
     exponentiator: E,
@@ -183,13 +186,13 @@ impl<'a, E: Exponentiator> RunningConstants<'a, E> {
         }
     }
 
-    fn first_of(ary: &[Vec2]) -> Complex {
+    fn first_of(ary: &[ReferencePoint]) -> Complex {
         // outside of spir-v, there's a runtime check that panics, which we may not want to trigger
         // (test/benchmark code)
         if ary.is_empty() {
             Complex::ZERO
         } else {
-            ary[0].into()
+            ary[0].position.into()
         }
     }
 
@@ -199,7 +202,7 @@ impl<'a, E: Exponentiator> RunningConstants<'a, E> {
         #[allow(unused_variables)] exponentiator: E,
         #[allow(unused_variables)] algorithm: Algorithm,
         #[allow(unused_variables)] dc: Complex,
-        #[allow(unused_variables)] reference_points: &'a [Vec2],
+        #[allow(unused_variables)] reference_points: &'a [ReferencePoint],
     ) -> RunningConstants<'a, E> {
         RunningConstants {
             c,
@@ -612,10 +615,26 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     let exponent = consts.exponentiator;
     let power = exponent.power();
 
-    // Here's our old friend z := z^n + c, in perturbation form. Only integer powers are supported.
-    #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
-    let n = power as u32;
-    let dz_p = crate::maths::power_delta(vars.next_refpoint, vars.dz_perturb, n) + consts.dc;
+    // Here's our old friend z := z^n + c, in perturbation form.
+    let delta = if power.fract() == 0.0 {
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let n = power as u32;
+        crate::maths::power_delta(vars.next_refpoint, vars.dz_perturb, n)
+    } else {
+        let reference = consts
+            .reference_points
+            .get(vars.ref_iter)
+            .copied()
+            .unwrap_or_default();
+        crate::maths::real_power_delta(
+            vars.next_refpoint,
+            vars.dz_perturb,
+            power,
+            reference.error.into(),
+            reference.power.into(),
+        )
+    };
+    let dz_p = delta + consts.dc;
 
     if vars.boundary == BoundaryClass::Indeterminate {
         vars.dz_dist = power * exponent.apply_power_minus_1_to(*z_io) * vars.dz_dist + 1.0;
@@ -644,7 +663,7 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
     let mut next_refpoint = consts
         .reference_points
         .get(ref_iter_next)
-        .map_or(Complex::ZERO, |&p| Complex::from(p));
+        .map_or(Complex::ZERO, |&p| Complex::from(p.position));
 
     let z = next_refpoint + dz_p;
 
@@ -687,7 +706,7 @@ fn mandelbrot_perturbed_iterate_algorithm<E: Exponentiator>(
 /// The orbit is computed with at least `precision_bits` of precision, see
 /// [`UiState::precision_bits`](crate::state::UiState::precision_bits).
 pub fn mandelbrot_perturbed_compute_reference_iters(
-    points: &mut Vec<Vec2>,
+    points: &mut Vec<ReferencePoint>,
     centre: &CBig,
     algorithm: Algorithm,
     exponent: PushExponent,
@@ -698,9 +717,10 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
 
     use crate::BigComplexExt as _;
 
-    // Perturbation is only implemented for integer powers
-    #[allow(clippy::cast_possible_truncation)]
-    let power = f32::from(exponent) as i32;
+    let power = f32::from(exponent);
+    let real_power = CBig::try_new(f64::from(power), 0.0)
+        .expect("exponent must be finite")
+        .with_min_precision(precision_bits);
 
     points.clear();
     let modifiers = AlgorithmModifiers::from(algorithm);
@@ -716,7 +736,7 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
         c_to_use = &c_inv;
     }
     let mut z = CBig::ZERO;
-    points.push(Vec2::ZERO);
+    points.push(ReferencePoint::default());
     let mut iter = 0;
     let premod_active = modifiers.premod_does_anything();
     let iter_mod_active = modifiers.iter_does_anything();
@@ -727,7 +747,16 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
         }
 
         // <<< This is iterate_algorithm
-        z = z.powi(power.into());
+        if power.fract() == 0.0 {
+            #[allow(clippy::cast_possible_truncation)]
+            let integer_power = power as i32;
+            z = z.powi(integer_power.into());
+        } else if !z.is_zero() {
+            z = z.powf(&real_power);
+        }
+        if power.fract() != 0.0 {
+            points.last_mut().expect("reference starts at zero").power = z.as_vec2().into();
+        }
 
         if iter_mod_active {
             use dashu::base::Sign;
@@ -746,7 +775,36 @@ pub fn mandelbrot_perturbed_compute_reference_iters(
         // >>> End of iterate_algorithm analogue
 
         iter += 1;
-        points.push(z.as_vec2());
+        let point = z.as_vec2();
+        let error_sign = |value: &dashu_float::Repr<2>, rounded: f32| {
+            if rounded == 0.0 && value.sign() == dashu::base::Sign::Negative {
+                return -1.0;
+            }
+            if rounded.is_infinite() {
+                return if rounded.is_sign_positive() {
+                    -1.0
+                } else {
+                    1.0
+                };
+            }
+            let rounded = FBig::<RoundingMode::Zero>::try_from(rounded)
+                .expect("reference point must be finite");
+            match value.cmp(rounded.repr()) {
+                std::cmp::Ordering::Less => -1.0,
+                std::cmp::Ordering::Equal => 0.0,
+                std::cmp::Ordering::Greater => 1.0,
+            }
+        };
+        let error = if power.fract() == 0.0 {
+            Vec2::ZERO
+        } else {
+            Vec2::new(error_sign(z.re(), point.x), error_sign(z.im(), point.y))
+        };
+        points.push(ReferencePoint {
+            position: point.into(),
+            error: error.into(),
+            ..ReferencePoint::default()
+        });
     }
 }
 
@@ -787,7 +845,7 @@ mod tests {
             &test_frag_consts(),
             &OverrideConstants::default(),
             point - test_frag_consts().viewport_translate,
-            &[Vec2::ZERO; 0],
+            &[],
         );
         eprintln!("{result:?}");
         assert_eq!(result.iters_fraction(), 0.522_014_14);
@@ -802,12 +860,7 @@ mod tests {
             ..Default::default()
         };
         // Variant has a debug_assert! consistency check
-        let result = engine::render(
-            &consts,
-            &ovc,
-            point - consts.viewport_translate,
-            &[Vec2::ZERO; 0],
-        );
+        let result = engine::render(&consts, &ovc, point - consts.viewport_translate, &[]);
         eprintln!("{result:?}");
     }
 

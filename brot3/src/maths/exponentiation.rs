@@ -108,6 +108,66 @@ pub fn power_delta(z: Complex, dz: Complex, n: u32) -> Complex {
     diff
 }
 
+/// Computes the principal-branch difference `(z + dz)^p - z^p` for a real power.
+///
+/// Keep in step with `real_power_delta()` in perturb.wgsl.
+#[doc(hidden)]
+#[must_use]
+pub(crate) fn real_power_delta(
+    z: Complex,
+    dz: Complex,
+    p: f32,
+    error: glam::Vec2,
+    reference_power: Complex,
+) -> Complex {
+    let scale = z.re.abs().max(z.im.abs());
+    let delta_scale = dz.re.abs().max(dz.im.abs());
+    let pow = |v: Complex| v.powf(p).to_rectangular();
+    let correct_side = |v: Complex| {
+        if v.im == 0.0 {
+            Complex::new(v.re, if error.y < 0.0 { -0.0 } else { 0.0 })
+        } else {
+            v
+        }
+    };
+    if scale == 0.0 {
+        return pow(dz);
+    }
+    if delta_scale > 0.25 * scale {
+        return pow(correct_side(z + dz)) - reference_power;
+    }
+
+    // Scale before division to avoid underflow in |z|².
+    let zs = z / scale;
+    let ds = dz / scale;
+    let q = ds * Complex::new(zs.re, -zs.im) / zs.abs_sq();
+    // The infinity-norm cutoff bounds |q| by sqrt(2)/4.
+    let mut term = q * p;
+    let mut sum = term;
+    for k in 2..=32 {
+        #[allow(clippy::cast_precision_loss)]
+        let k = k as f32;
+        term = term * q * ((p - (k - 1.0)) / k);
+        sum += term;
+    }
+
+    // The series follows the branch at z; correct it if the pixel crosses the cut.
+    let negative = |v: f32, e: f32| v < 0.0 || (v == 0.0 && e < 0.0);
+    let pixel_below = negative(z.im + dz.im, error.y);
+    let reference_below = negative(z.im, error.y);
+    let pixel_left = negative(z.re + dz.re, error.x);
+    let crosses_down = pixel_left && !reference_below && pixel_below;
+    let crosses_up = pixel_left && reference_below && !pixel_below;
+    if crosses_down || crosses_up {
+        let angle = std::f32::consts::TAU * p.fract() * if crosses_down { -1.0 } else { 1.0 };
+        let (sin, cos) = angle.sin_cos();
+        let phase = Complex::new(cos, sin);
+        let phase_minus_one = Complex::new(-2.0 * (angle * 0.5).sin().powi(2), sin);
+        return reference_power * (sum * phase + phase_minus_one);
+    }
+    reference_power * sum
+}
+
 /*
  * We used to have separate IntegerPower, RealPower and ComplexPower structs.
  * Integer benchmarked much slower than Real/ComplexPower on both CPU and GPU.
@@ -217,6 +277,70 @@ mod tests {
                 "n={n}: {actual} vs {expected}"
             );
         }
+    }
+
+    #[test]
+    fn real_power_delta_matches_high_precision() {
+        use crate::{BigComplexExt as _, CBig};
+
+        for (z, dz, p) in [
+            ((0.7, 0.6), (1e-10, -2e-10), 2.5),
+            ((-1.0, 1e-10), (0.0, -2e-10), 2.5),
+            ((-1.0, -1e-10), (0.0, 2e-10), 3.25),
+            ((-1.0, 1e-10), (0.0, -2e-10), 2.000_000_2),
+            ((-1.0, 0.0), (0.0, -1e-10), 2.5),
+            ((0.0, 0.0), (0.3, -0.2), 2.5),
+            ((0.5, 0.3), (-0.8, 0.1), 19.5),
+            ((1.0, 0.2), (-0.25, 0.0), 19.5),
+        ] {
+            let z = Complex::new(z.0, z.1);
+            let dz = Complex::new(dz.0, dz.1);
+            let big = |v: Complex| {
+                CBig::try_new(f64::from(v.re), f64::from(v.im))
+                    .unwrap()
+                    .with_min_precision(160)
+            };
+            let power = CBig::try_new(f64::from(p), 0.0)
+                .unwrap()
+                .with_min_precision(160);
+            let bz = big(z);
+            let bw = &bz + big(dz);
+            let pow = |v: &CBig| {
+                if v.is_zero() {
+                    CBig::ZERO
+                } else {
+                    v.powf(&power)
+                }
+            };
+            let expected_power = pow(&bz);
+            let expected = (pow(&bw) - &expected_power).as_dvec2();
+            let actual = super::real_power_delta(
+                z,
+                dz,
+                p,
+                glam::Vec2::ZERO,
+                expected_power.as_vec2().into(),
+            );
+            let error =
+                (glam::dvec2(f64::from(actual.re), f64::from(actual.im)) - expected).length();
+            assert!(
+                error <= expected.length().max(1e-30) * 2e-5,
+                "z={z}, dz={dz}, p={p}: {actual} vs {expected:?} (error {error})"
+            );
+        }
+    }
+
+    #[test]
+    fn real_power_delta_detects_rounded_cut_crossing() {
+        let y = 1e-10_f32;
+        let delta = super::real_power_delta(
+            Complex::new(-1.0, y),
+            Complex::new(0.0, -y),
+            2.5,
+            glam::vec2(0.0, -1.0),
+            Complex::new(0.0, 1.0),
+        );
+        assert!(delta.im < -1.99, "{delta}");
     }
 
     #[test]

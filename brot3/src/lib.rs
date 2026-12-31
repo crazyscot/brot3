@@ -35,7 +35,10 @@ pub use self::{
 #[doc(hidden)]
 pub use dashu_cmplx::CBig;
 
-use crate::{data::FragmentConstants, shader::OverrideConstants};
+use crate::{
+    data::{FragmentConstants, ReferencePoint},
+    shader::OverrideConstants,
+};
 
 /// Complex type used throughout the engine and application
 pub type Complex = abels_complex::Complex<f32>;
@@ -56,7 +59,7 @@ pub(crate) fn render(
     constants: &FragmentConstants,
     override_consts: &OverrideConstants,
 
-    perturbation_reference_points: &[Vec2],
+    perturbation_reference_points: &[ReferencePoint],
     output: &mut Vec4,
 ) {
     engine::entrypoints::main_fs(

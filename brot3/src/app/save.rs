@@ -10,13 +10,12 @@ use std::{
 };
 
 use crate::{
-    data::{Flags, FragmentConstants},
+    data::{Flags, FragmentConstants, ReferencePoint},
     shader::{OverrideConstants, ShaderConstants},
     state::{Error as StateError, UiState},
     util::render_frame,
 };
 use easy_cast::CastApprox;
-use glam::Vec2;
 use thiserror::Error;
 
 use crate::app::compute::ComputeController;
@@ -62,7 +61,7 @@ pub enum LoadSaveErrorInternal {
 pub(crate) fn do_save_image(
     path: &Path,
     state: &UiState,
-    perturbation_points: &[Vec2],
+    perturbation_points: &[ReferencePoint],
     renderer: Renderer,
     compression: png::Compression,
 ) -> Result<(), LoadSaveError> {
@@ -106,7 +105,7 @@ pub(crate) fn do_save_image(
 fn render_gpu(
     state: &UiState,
     constants: &FragmentConstants,
-    perturbation_points: &[Vec2],
+    perturbation_points: &[ReferencePoint],
     path: &Path,
     compression: png::Compression,
 ) -> Result<(), LoadSaveError> {

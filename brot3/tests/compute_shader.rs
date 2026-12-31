@@ -3,7 +3,7 @@
 use std::{path::Path, time::Instant};
 
 use brot3::app::compute::ComputeController;
-use brot3::data::{Exponent, Modifier, PushExponent};
+use brot3::data::{Exponent, Modifier};
 use brot3::{data::FragmentConstants, state::UiState};
 use glam::uvec2;
 
@@ -137,6 +137,111 @@ fn merged_fragment_shader_power_modes() -> Result<(), Box<dyn std::error::Error>
 
 /// Perturbed GPU renders should agree with an independent reference.
 #[test]
+fn merged_real_power_chaotic_stable_pixels() -> Result<(), Box<dyn std::error::Error>> {
+    use brot3::{
+        BigComplexExt as _, CBig,
+        data::Flags,
+        shader::{OverrideConstants, ShaderConstants},
+    };
+
+    if skip_gpu_in_ci() {
+        return Ok(());
+    }
+
+    let size = uvec2(64, 48);
+    let centre = glam::dvec2(0.356_782_485_802_418_3, 0.700_991_834_517_481_6);
+    let state = UiState {
+        exponent: Exponent::Real(3.25).into(),
+        viewport_translate: CBig::try_from_dvec2(centre)?,
+        viewport_zoom: 1e8_f64.into(),
+        viewport_size: size,
+        max_iter: 400,
+        ..UiState::default()
+    };
+    let mut points = Vec::new();
+    brot3::engine::mandelbrot_perturbed_compute_reference_iters(
+        &mut points,
+        &state.viewport_translate,
+        state.algorithm,
+        state.exponent,
+        state.max_iter,
+        state.precision_bits(),
+    );
+    let mut constants = FragmentConstants::from(&state);
+    constants.flags.set(Flags::NEEDS_REITERATE, true);
+    constants.flags.set(Flags::PERTURBATION_MODE, true);
+    let mut shader_constants = ShaderConstants::default();
+    shader_constants.update(&state, true);
+    let mut gpu = ComputeController::new(size, 1, (&state).into(), &shader_constants)?;
+    let mut pixels = Vec::new();
+    let _timings = gpu.run(constants, size.extend(1), 1, &points, |rgba| {
+        pixels.extend_from_slice(rgba);
+        Ok(())
+    })?;
+    let cpu =
+        brot3::util::render_frame(&constants, &OverrideConstants::from(&state), &points, false);
+    #[allow(clippy::cast_precision_loss)]
+    let spacing = f64::from(1.0_f32 / (1e8_f32 * size.y as f32));
+    let direct = |c: glam::DVec2| {
+        let mut z = glam::DVec2::ZERO;
+        for i in 1..=state.max_iter {
+            let r = z.length().powf(3.25);
+            let theta = z.y.atan2(z.x) * 3.25;
+            z = glam::dvec2(r * theta.cos(), r * theta.sin()) + c;
+            if z.length_squared() >= 100.0 {
+                return i;
+            }
+        }
+        state.max_iter
+    };
+    let mut checked = 0;
+    let mut mismatches = 0;
+    assert!(
+        cpu.as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel != &cpu[..4])
+    );
+    for y in 0..size.y {
+        for x in 0..size.x {
+            let offset = glam::dvec2(
+                f64::from(x) - f64::from(size.x) / 2.0,
+                f64::from(y) - f64::from(size.y) / 2.0,
+            ) * spacing;
+            let c = centre + offset;
+            let expected = direct(c);
+            if [
+                glam::DVec2::X,
+                glam::DVec2::Y,
+                glam::DVec2::NEG_X,
+                glam::DVec2::NEG_Y,
+            ]
+            .iter()
+            .any(|&d| direct(c + d * spacing * 1e-3) != expected)
+            {
+                continue;
+            }
+            let i = (y as usize * size.x as usize + x as usize) * 4;
+            mismatches += usize::from(
+                cpu[i..i + 4]
+                    .iter()
+                    .zip(&pixels[i..i + 4])
+                    .any(|(a, b)| a.abs_diff(*b) > 8),
+            );
+            checked += 1;
+        }
+    }
+    println!("chaotic stable pixels: {mismatches}/{checked} differ");
+    assert!(checked > 1500);
+    assert!(
+        mismatches * 100 <= checked,
+        "{mismatches}/{checked} stable pixels differ"
+    );
+    Ok(())
+}
+
+#[test]
+#[allow(clippy::too_many_lines)]
 fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Error>> {
     use brot3::data::Flags;
     use brot3::engine::mandelbrot_perturbed_compute_reference_iters;
@@ -148,7 +253,7 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
     }
 
     let size = uvec2(64, 48);
-    let gpu_render = |state: &UiState, points: &[glam::Vec2]| {
+    let gpu_render = |state: &UiState, points: &[brot3::data::ReferencePoint]| {
         let perturbed = !points.is_empty();
         let mut constants = FragmentConstants::from(state);
         constants.flags.set(Flags::NEEDS_REITERATE, true);
@@ -190,10 +295,17 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
     // The centres for powers 3 and 7 are Misiurewicz points, so have detail at any depth.
     let cases = [
         // Too deep for direct f32 iteration, so compare with the CPU implementation
-        ("deep", 2, glam::dvec2(0.0, 1.0), 1e20, 1000, true),
+        (
+            "deep",
+            Exponent::Integer(2),
+            glam::dvec2(0.0, 1.0),
+            1e20,
+            1000,
+            true,
+        ),
         (
             "deep cubic",
-            3,
+            Exponent::Integer(3),
             glam::dvec2(0.340_625_019_316_606_4, 1.271_229_878_418_706_3),
             1e12,
             1000,
@@ -201,7 +313,7 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
         ),
         (
             "deep septic",
-            7,
+            Exponent::Integer(7),
             glam::dvec2(0.921_832_915_338_704_2, 0.322_563_288_047_471),
             1e12,
             1000,
@@ -209,11 +321,42 @@ fn merged_perturbation_matches_reference() -> Result<(), Box<dyn std::error::Err
         ),
         // The reference orbit escapes early, so pixels must rebase at its end. Compare with direct
         // iteration.
-        ("short reference", 2, glam::dvec2(0.5, 0.0), 0.3, 100, false),
+        (
+            "short reference",
+            Exponent::Integer(2),
+            glam::dvec2(0.5, 0.0),
+            0.3,
+            100,
+            false,
+        ),
+        (
+            "deep real power",
+            Exponent::Real(2.5),
+            glam::dvec2(0.379_476_337_822_029, 0.745_579_799_433_183_5),
+            1e8,
+            400,
+            true,
+        ),
+        (
+            "deep real power 3.25",
+            Exponent::Real(3.25),
+            glam::dvec2(0.534_974_645_613_954_6, 1.127_435_182_228_517_8),
+            1e8,
+            400,
+            true,
+        ),
+        (
+            "real power branch cut",
+            Exponent::Real(2.5),
+            glam::dvec2(-1.0, 0.0),
+            1.0,
+            100,
+            false,
+        ),
     ];
     for (name, exponent, centre, zoom, max_iter, compare_cpu) in cases {
         let state = UiState {
-            exponent: PushExponent::try_from(exponent)?,
+            exponent: exponent.into(),
             viewport_translate: CBig::try_from_dvec2(centre)?,
             viewport_zoom: zoom.into(),
             viewport_size: size,

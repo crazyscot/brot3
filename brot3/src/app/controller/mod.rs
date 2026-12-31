@@ -15,7 +15,7 @@ use std::{
 use crate::data::PixelSpacing as _;
 use crate::{
     BigComplexExt, CBig,
-    data::{Flags, FragmentConstants, PointResult},
+    data::{Flags, FragmentConstants, PointResult, ReferencePoint},
     shader::{ShaderConstants, ShaderKey, shader_source_for},
     state::{UiState as BrotUiState, ViewportZoom},
 };
@@ -285,8 +285,12 @@ impl ControllerTrait for Controller {
         _supported_features: wgpu::Features,
         supported_limits: wgpu::Limits,
     ) -> (wgpu::Features, wgpu::Limits) {
-        let max_storage_buffer_binding_size = u64::conv(core::mem::size_of::<PointResult>())
+        let pixel_buffer_size = u64::conv(core::mem::size_of::<PointResult>())
             * u64::conv(self.cache_size.element_product());
+        let reference_buffer_size = u64::conv(
+            core::mem::size_of::<ReferencePoint>() * (crate::app::MAX_MAX_ITERATIONS + 1),
+        );
+        let max_storage_buffer_binding_size = pixel_buffer_size.max(reference_buffer_size);
         let max_buffer_size = max_storage_buffer_binding_size;
         assert!(max_buffer_size < supported_limits.max_buffer_size);
         assert!(max_storage_buffer_binding_size < supported_limits.max_storage_buffer_binding_size);
@@ -309,7 +313,9 @@ impl ControllerTrait for Controller {
         let reference_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("reference_buffer"),
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-            size: u64::conv(std::mem::size_of::<Vec2>() * (crate::app::MAX_MAX_ITERATIONS + 1)),
+            size: u64::conv(
+                std::mem::size_of::<ReferencePoint>() * (crate::app::MAX_MAX_ITERATIONS + 1),
+            ),
             mapped_at_creation: false,
         });
         let (layouts, groups) =
@@ -445,5 +451,5 @@ struct PerturbationReference {
     /// Live GPU buffer containing the reference points for perturbation rendering
     buffer: Option<wgpu::Buffer>,
     /// Local copy of the reference points, used by host-side rendering
-    points: Vec<Vec2>,
+    points: Vec<ReferencePoint>,
 }

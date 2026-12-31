@@ -107,7 +107,7 @@ fn reference_points(centre: CBig) {
 
 struct PerturbedSetup<'a> {
     constants: RunningConstants<'a, Power2>,
-    reference_points: Vec<Vec2>,
+    reference_points: Vec<brot3::data::ReferencePoint>,
 }
 
 impl PerturbedSetup<'_> {

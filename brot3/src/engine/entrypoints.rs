@@ -5,8 +5,8 @@
 use easy_cast::Cast as _;
 
 use crate::{
-    INSPECTOR_MARKER_SIZE, UVec3, Vec2, Vec3Swizzles as _, Vec4, Vec4Swizzles as _,
-    data::{Flags, FragmentConstants},
+    INSPECTOR_MARKER_SIZE, UVec3, Vec3Swizzles as _, Vec4, Vec4Swizzles as _,
+    data::{Flags, FragmentConstants, ReferencePoint},
     engine,
     shader::OverrideConstants,
     util::{GridRefMut, PackedRgba8, RgbVec},
@@ -19,7 +19,7 @@ pub(crate) fn main_fs(
     frag_coord: Vec4,
     constants: &FragmentConstants,
     override_consts: &OverrideConstants,
-    perturbation_reference_points: &[Vec2],
+    perturbation_reference_points: &[ReferencePoint],
     output: &mut Vec4,
 ) {
     // window-relative coords (0,W) x (0,H) (they might be half pixels e.g. 0.5 to 1023.5); we

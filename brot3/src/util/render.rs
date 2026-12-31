@@ -4,7 +4,7 @@
 use easy_cast::CastApprox;
 use rayon::prelude::*;
 
-use crate::{FragmentConstants, Vec2, Vec4, shader::OverrideConstants, vec4};
+use crate::{FragmentConstants, Vec4, data::ReferencePoint, shader::OverrideConstants, vec4};
 
 const RENDER_BYTES_PER_PIXEL: usize = 4; // RGBA8
 
@@ -15,7 +15,7 @@ const RENDER_BYTES_PER_PIXEL: usize = 4; // RGBA8
 pub fn render_frame(
     constants: &FragmentConstants,
     override_consts: &OverrideConstants,
-    perturbation_points: &[Vec2],
+    perturbation_points: &[ReferencePoint],
     parallel: bool,
 ) -> Vec<u8> {
     use easy_cast::Conv as _;
@@ -69,7 +69,7 @@ pub fn render_chunk(
     pixel_data: &mut [u8],
     constants: &FragmentConstants,
     override_consts: &OverrideConstants,
-    perturbation_points: &[Vec2],
+    perturbation_points: &[ReferencePoint],
 ) {
     let width = constants.viewport_size.width as usize;
     let mut y = start_pixel / width;

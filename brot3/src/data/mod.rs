@@ -8,6 +8,7 @@ mod pixel_spacing;
 mod point;
 mod push_constants;
 mod push_exponent;
+mod reference_point;
 mod size;
 mod vec2;
 mod wgsl_defs;
@@ -20,6 +21,7 @@ pub(crate) use pixel_spacing::PixelSpacing;
 pub use point::PointResult;
 pub use push_constants::{FragmentConstants, Palette, UIPalette};
 pub use push_exponent::PushExponent;
+pub use reference_point::ReferencePoint;
 pub use size::Size;
 pub use vec2::WgslVec2;
 #[doc(hidden)]

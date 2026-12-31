@@ -1,10 +1,10 @@
 use crate::{
     COMPUTE_SHADER_THREADS,
-    data::{FragmentConstants, PointResult},
+    data::{FragmentConstants, ReferencePoint},
     shader::{ShaderConstants, ShaderKey, ShaderVariant},
 };
 use easy_cast::{Cast as _, Conv as _};
-use glam::{UVec2, UVec3, Vec2};
+use glam::{UVec2, UVec3};
 use wgpu::{Device, Queue};
 
 use super::Queries;
@@ -118,7 +118,7 @@ impl ComputeController {
         constants: FragmentConstants,
         dimensions: UVec3,
         n_passes: u32,
-        reference_points: &[Vec2],
+        reference_points: &[ReferencePoint],
         mut frame_cb: F,
     ) -> Result<Vec<u64>, Error> {
         let constants = FragmentConstants {
@@ -294,7 +294,8 @@ impl ComputeController {
             size: pixel_buffer_size,
             mapped_at_creation: false,
         });
-        let reference_buffer_size = std::mem::size_of::<Vec2>() * (MAX_MAX_ITERATIONS + 1);
+        let reference_buffer_size =
+            std::mem::size_of::<ReferencePoint>() * (MAX_MAX_ITERATIONS + 1);
         let reference_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("reference_buffer"),
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::STORAGE,
@@ -311,10 +312,10 @@ impl ComputeController {
     ) -> (wgpu::Features, wgpu::Limits, bool) {
         use wgpu::Features;
 
-        let max_storage_buffer_binding_size = u64::conv(core::mem::size_of::<PointResult>())
-            * u64::from(render_size.element_product()).max(u64::conv(
-                std::mem::size_of::<Vec2>() * (MAX_MAX_ITERATIONS + 1),
-            ));
+        let pixel_buffer_size = Self::pixel_buffer_size_generic(render_size);
+        let reference_buffer_size =
+            u64::conv(std::mem::size_of::<ReferencePoint>() * (MAX_MAX_ITERATIONS + 1));
+        let max_storage_buffer_binding_size = pixel_buffer_size.max(reference_buffer_size);
         let max_buffer_size = max_storage_buffer_binding_size;
 
         let mut features = wgpu::Features::default() | wgpu::Features::IMMEDIATES;

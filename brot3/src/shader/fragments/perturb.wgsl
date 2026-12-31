@@ -1,10 +1,12 @@
-// Perturbation step for deep zooms (Mandelbrot, integer powers only).
+// Perturbation step for deep zooms (Mandelbrot).
 // Keep in step with mandelbrot_perturbed_iterate_algorithm() in engine/fractal.rs.
 
 // The zero value is the correct starting state, as reference_points[0] is always zero.
 struct Orbit {
     dz: ComplexF32,
     ref_z: ComplexF32,
+    ref_error: ComplexF32,
+    ref_power: ComplexF32,
     ref_iter: u32,
 };
 
@@ -31,26 +33,84 @@ fn power_delta(z: ComplexF32, dz: ComplexF32, n: u32) -> ComplexF32 {
     return diff;
 }
 
+// Keep in step with real_power_delta() in maths/exponentiation.rs.
+fn real_pow_with_side(z: ComplexF32, error: ComplexF32, p: f32) -> ComplexF32 {
+    if (z.x < 0.0 && z.y == 0.0) {
+        let theta = select(PI, -PI, error.y < 0.0) * p;
+        return pow(dot(z, z), 0.5 * p) * vec2<f32>(cos(theta), sin(theta));
+    }
+    return c_powf(z, p);
+}
+
+fn real_power_delta(z: ComplexF32, dz: ComplexF32, p: f32, error: ComplexF32, reference_power: ComplexF32) -> ComplexF32 {
+    let scale = max(abs(z.x), abs(z.y));
+    let delta_scale = max(abs(dz.x), abs(dz.y));
+    if (scale == 0.0) {
+        return c_powf(dz, p);
+    }
+    if (delta_scale > 0.25 * scale) {
+        return real_pow_with_side(z + dz, error, p) - reference_power;
+    }
+    let zs = z / scale;
+    let ds = dz / scale;
+    let q = c_mul(ds, c_conj(zs)) / dot(zs, zs);
+    // The infinity-norm cutoff bounds |q| by sqrt(2)/4.
+    var term = q * p;
+    var sum = term;
+    for (var k = 2u; k <= 32u; k++) {
+        let kf = f32(k);
+        term = c_mul(term, q) * ((p - (kf - 1.0)) / kf);
+        sum += term;
+    }
+    let pixel_im = z.y + dz.y;
+    let pixel_re = z.x + dz.x;
+    let pixel_left = pixel_re < 0.0 || (pixel_re == 0.0 && error.x < 0.0);
+    let pixel_below = pixel_im < 0.0 || (pixel_im == 0.0 && error.y < 0.0);
+    let reference_below = z.y < 0.0 || (z.y == 0.0 && error.y < 0.0);
+    let crosses_down = pixel_left && !reference_below && pixel_below;
+    let crosses_up = pixel_left && reference_below && !pixel_below;
+    if (crosses_down || crosses_up) {
+        let direction = select(1.0, -1.0, crosses_down);
+        let angle = TAU * fract(p) * direction;
+        let phase = vec2<f32>(cos(angle), sin(angle));
+        let half_sin = sin(angle * 0.5);
+        let phase_minus_one = vec2<f32>(-2.0 * half_sin * half_sin, phase.y);
+        return c_mul(reference_power, c_mul(sum, phase) + phase_minus_one);
+    }
+    return c_mul(reference_power, sum);
+}
+
 // Advances the orbit by one iteration, returning the new (full) value of z.
 // dc is the offset of this pixel from the reference point.
 fn perturb_step(orbit: ptr<function, Orbit>, dc: ComplexF32) -> ComplexF32 {
-    let dz = power_delta((*orbit).ref_z, (*orbit).dz, u32(POWER_F)) + dc;
+    var delta: ComplexF32;
+    if (INTEGER_POWER || fract(POWER_F) == 0.0) {
+        delta = power_delta((*orbit).ref_z, (*orbit).dz, u32(POWER_F));
+    } else {
+        delta = real_power_delta((*orbit).ref_z, (*orbit).dz, POWER_F, (*orbit).ref_error, (*orbit).ref_power);
+    }
+    let dz = delta + dc;
 
     // dz is now relative to the next reference point, so we must rebase upon reaching the end
     // of the orbit, while there is still a point to add it to.
     let next = (*orbit).ref_iter + 1u;
     let at_end = next + 1u >= constants.ref_len;
     var ref_z = ComplexF32();
+    var ref_error = ComplexF32();
+    var ref_power = ComplexF32();
     // The guard only applies to degenerate orbits of fewer than two points.
     if (next < constants.ref_len) {
-        ref_z = reference_points[next];
+        let ref_point = reference_points[next];
+        ref_z = ref_point.position;
+        ref_error = ref_point.error;
+        ref_power = ref_point.power;
     }
     let z = ref_z + dz;
 
     if ((c_abs2(z) < c_abs2(dz)) | at_end) {
-        *orbit = Orbit(z, ComplexF32(), 0u);
+        *orbit = Orbit(z, ComplexF32(), ComplexF32(), ComplexF32(), 0u);
     } else {
-        *orbit = Orbit(dz, ref_z, next);
+        *orbit = Orbit(dz, ref_z, ref_error, ref_power, next);
     }
     return z;
 }

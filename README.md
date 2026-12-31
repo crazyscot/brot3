@@ -2,6 +2,10 @@
 
 An interactive fractal explorer.
 
+Deep zooms of the Mandelbrot set use perturbation for both integer and real
+exponents. Real powers use the principal complex branch, including its cut
+along the negative real axis.
+
 This is my third Mandelbrotter.
 [`brot2`](https://github.com/crazyscot/brot2) was the previous incarnation, an interactive GTK+ application.
 The original `brot` was written in C, output only to the terminal, and has long since been lost to the mists of time.

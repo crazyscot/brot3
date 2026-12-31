@@ -18,7 +18,7 @@ pub(crate) fn main(args: &Args) -> Result<(), MainError> {
     let mut state = args.initial_state().map_err(RenderError::LoadFailed)?;
 
     state.viewport_size = args.size.unwrap_or_default().as_uvec2();
-    let mut perturbation_points: Vec<glam::Vec2> = Vec::new();
+    let mut perturbation_points = Vec::new();
     if state.viewport_zoom.requires_perturbation_mode() && state.perturbation_implemented() {
         crate::engine::mandelbrot_perturbed_compute_reference_iters(
             &mut perturbation_points,
