@@ -4,6 +4,7 @@
 use std::{
     path::{Path, PathBuf},
     sync::Arc,
+    time::Duration,
 };
 
 use crate::state::UiState;
@@ -85,7 +86,8 @@ impl super::Controller {
     pub(crate) fn fps_window(
         ctx: &egui::Context,
         ui_state: EsrUiState,
-        shader_time: Option<std::time::Duration>,
+        shader_time: Option<Duration>,
+        perturbation_time: Option<Duration>,
     ) {
         egui::Window::new("fps")
             .title_bar(false)
@@ -97,6 +99,10 @@ impl super::Controller {
                 ui.end_row();
                 if let Some(elapsed) = shader_time {
                     ui.label(format!("Shader time: {elapsed:.2?}"));
+                    ui.end_row();
+                }
+                if let Some(elapsed) = perturbation_time {
+                    ui.label(format!("Ref time: {elapsed:.2?}"));
                     ui.end_row();
                 }
             });

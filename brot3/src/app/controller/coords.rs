@@ -73,12 +73,6 @@ impl super::Controller {
                         ui.label("Ref points");
                         ui.monospace(self.perturbation.points.len().to_string());
                         ui.end_row();
-
-                        if self.show_timings {
-                            ui.label("Ref time");
-                            ui.monospace(format!("{:.2?}", self.last_perturb_time));
-                            ui.end_row();
-                        }
                     } else if self.force_perturb {
                         ui.label("");
                         ui.end_row();
