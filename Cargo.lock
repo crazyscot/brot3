@@ -377,7 +377,7 @@ dependencies = [
  "criterion",
  "dashu",
  "dashu-cmplx",
- "dashu-float",
+ "dashu-float 0.5.2",
  "derive_more 2.1.1",
  "dirs",
  "easy-cast 0.7.1",
@@ -892,17 +892,16 @@ checksum = "f27ae1dd37df86211c42e150270f82743308803d90a6f6e6651cd730d5e1732f"
 
 [[package]]
 name = "dashu"
-version = "0.5.2"
+version = "0.6.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2f6723c701e97b14d8b782185cd2637167a3f43afe804ee6204e4cb663075a08"
+checksum = "32d5e89445393057eed3bfa7d53659d568b5a835df3b2b837b8a92f60c298e20"
 dependencies = [
- "dashu-base",
+ "dashu-base 0.6.3",
  "dashu-cmplx",
- "dashu-float",
- "dashu-int",
+ "dashu-float 0.6.4",
+ "dashu-int 0.6.5",
  "dashu-macros",
  "dashu-ratio",
- "rustversion",
 ]
 
 [[package]]
@@ -912,17 +911,25 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a64b04cdfc4c8533100fe00304eb9687173bda47b1f1dac8af12ba13712ed49d"
 
 [[package]]
-name = "dashu-cmplx"
-version = "0.5.2"
+name = "dashu-base"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da6d55ecbf9d5f8e4321de40493d5f608998e1edc64c99b8e1f2d4d0c3d0a0b0"
+checksum = "663d518a344b9ac2210272b9e81457def629e20a35c8cd99054fa30f006b3eba"
 dependencies = [
- "dashu-base",
- "dashu-float",
- "dashu-int",
+ "num-modular",
+]
+
+[[package]]
+name = "dashu-cmplx"
+version = "0.6.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bae02028b2535670525a9602a62034c556f55765de71613d8f2844e3205acf98"
+dependencies = [
+ "dashu-base 0.6.3",
+ "dashu-float 0.6.4",
+ "dashu-int 0.6.5",
  "num-modular",
  "num-order",
- "rustversion",
  "serde",
 ]
 
@@ -932,11 +939,22 @@ version = "0.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4db96addbb2973e45cfdb329d40e68e58cdf66ca4bb0a7bbf12e30f1c68ab64e"
 dependencies = [
- "dashu-base",
- "dashu-int",
+ "dashu-base 0.5.1",
+ "dashu-int 0.5.1",
+ "rustversion",
+ "static_assertions",
+]
+
+[[package]]
+name = "dashu-float"
+version = "0.6.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4a3490815eaf0b28995d9bade74a47c1bfe0fc330c9f59c803e2802a40353489"
+dependencies = [
+ "dashu-base 0.6.3",
+ "dashu-int 0.6.5",
  "num-modular",
  "num-order",
- "rustversion",
  "serde",
  "static_assertions",
 ]
@@ -948,40 +966,50 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6ee98721d5d223e5b64b642dd9588b79d9ef415554b13720308b77d628c3be6"
 dependencies = [
  "cfg-if",
- "dashu-base",
+ "dashu-base 0.5.1",
  "num-modular",
  "rustversion",
+ "static_assertions",
+]
+
+[[package]]
+name = "dashu-int"
+version = "0.6.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47bbd4bbbec5ef449eda2efd726aed44f7abe1f644131c286e56f19d6fd807a5"
+dependencies = [
+ "cfg-if",
+ "dashu-base 0.6.3",
+ "num-modular",
  "serde",
  "static_assertions",
 ]
 
 [[package]]
 name = "dashu-macros"
-version = "0.5.1"
+version = "0.6.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5250b87f46f4e54061093f4e43b4c9cbdc8b6ec45be42dd407e12198146339d3"
+checksum = "ae8b36ffff52313feeb9d13dc92c604260dd3171a35cffe38e6241cf28b6c086"
 dependencies = [
- "dashu-base",
+ "dashu-base 0.6.3",
  "dashu-cmplx",
- "dashu-float",
- "dashu-int",
+ "dashu-float 0.6.4",
+ "dashu-int 0.6.5",
  "dashu-ratio",
  "pastey",
  "proc-macro2",
  "quote",
- "rustversion",
 ]
 
 [[package]]
 name = "dashu-ratio"
-version = "0.5.1"
+version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "727613e0312d442301147d9e45eb2e7c2797230fc6d223a2c51ecf0e98dfeb5e"
+checksum = "dc9b8fe5289c647c20fde786ec009ac739720b909e9db07081f55050ac68f57f"
 dependencies = [
- "dashu-base",
- "dashu-float",
- "dashu-int",
- "rustversion",
+ "dashu-base 0.6.3",
+ "dashu-float 0.6.4",
+ "dashu-int 0.6.5",
  "serde",
 ]
 
@@ -2735,7 +2763,7 @@ dependencies = [
  "proc-macro-crate",
  "proc-macro2",
  "quote",
- "syn 3.0.15",
+ "syn 2.0.119",
 ]
 
 [[package]]
