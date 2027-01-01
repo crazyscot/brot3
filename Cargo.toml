@@ -1,8 +1,14 @@
 [workspace]
 members = ["brot3", "easy-shader-runner", "xtask"]
+exclude = ["vendor/any-intern"]
 resolver = "2"
 # Don't default-build easy-shader-runner (UI pulls it in with non-default features)
 default-members = ["brot3"]
+
+[patch.crates-io]
+# Local fork of any-intern 0.1.5 with a newer parking_lot to avoid lock_api 0.3.4.
+# TODO: If any-intern is updated to use a newer parking_lot, we could go back to that.
+any-intern = { path = "vendor/any-intern" }
 
 [workspace.package]
 version = "3.99.0-pre"

@@ -3,3 +3,8 @@ extend-ignore-re = ["\\[[0-9a-f]{7}\\]"]
 extend-ignore-identifiers-re = [
   'PNGs',
 ]
+
+[files]
+extend-exclude = [
+  'vendor/',
+]

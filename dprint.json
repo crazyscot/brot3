@@ -7,7 +7,7 @@
   },
   "excludes": [
     "rust-toolchain.toml",
-    "**/node_modules"
+    "/vendor/**",
   ],
   "plugins": [
     "https://plugins.dprint.dev/toml-0.7.0.wasm",
